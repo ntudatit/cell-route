@@ -69,3 +69,34 @@ test("FiberCircle opens the portal selector and ignores a standalone session", a
   await expect(app.getByRole("dialog")).toHaveCount(0);
   await expect(page).toHaveURL("/fibercircle/new");
 });
+
+test("guests can discover circles and review terms before connecting", async ({ page }) => {
+  const open = {
+    id: "12345678-abcd-abcd-abcd-123456789abc",
+    name: "Weekly group",
+    status: "forming", approved: 2, period: 604800,
+    organiser: { address: "ckt1organiser" },
+    asset: "0x" + "0".repeat(64),
+    params: { n: 5, contribution: "10000000000", baseDeposit: "20000000000" },
+  };
+  const full = { ...open, id: "22345678-abcd-abcd-abcd-123456789abc", name: "Full group", approved: 5 };
+  await page.route("**/fibercircle-api/v1/public-circles**", route => {
+    const path = route.request().url();
+    return route.fulfill({ json: path.endsWith(open.id) ? open : path.endsWith(full.id) ? full : {items:[open,full],next:null} });
+  });
+  await page.goto("/fibercircle/circles");
+  const app = page.getByRole("region", { name: "FiberCircle", exact: true });
+  await expect(app.getByRole("heading", {name:"Public circles"})).toBeVisible();
+  await expect(app.getByText("Weekly group")).toBeVisible();
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await app.getByRole("button",{name:"Review and join"}).click();
+  await expect(page).toHaveURL("/fibercircle/discover/"+open.id);
+  await expect(app.getByText("200 CKB")).toBeVisible();
+  await app.getByRole("checkbox").check();
+  await app.getByRole("button",{name:"Connect portal wallet"}).click();
+  await expect(page.getByRole("button",{name:/JoyID Passkey/})).toBeVisible();
+  await page.goto("/fibercircle/discover/"+full.id);
+  await expect(app.getByRole("heading",{name:full.name})).toBeVisible();
+  await expect(app.getByRole("checkbox")).toHaveCount(0);
+});

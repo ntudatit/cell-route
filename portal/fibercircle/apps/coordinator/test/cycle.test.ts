@@ -381,6 +381,62 @@ describe("coordinator API", () => {
     harness = undefined;
   });
 
+  it("lists public terms across sessions and requires approval for private actions", async () => {
+    const h = (harness = new Harness());
+    await h.start();
+    const member = h.actors[0]!;
+    await h.authenticate(h.owner);
+    await h.authenticate(member);
+    const path = "/v1/public-circles";
+    const hidden = await h.call<View>("/v1/circles", h.owner.token, terms);
+    await h.call(path + "/" + hidden.id, undefined, undefined, 404);
+    const body = { fiberKey: fiberKey(0) };
+    await h.call(path + "/" + hidden.id + "/join", member.token, body, 404);
+    const circle = await h.call<View>("/v1/circles", h.owner.token, {
+      ...terms,
+      listed: true,
+    });
+    h.id = circle.id;
+    await h.call(h.path("invite"), h.owner.token, {});
+    const detail = path + "/" + circle.id;
+    const summary = await h.call<Record<string, unknown>>(detail);
+    expect(summary).toEqual({
+      id: circle.id,
+      name: terms.name,
+      asset: ckbAsset,
+      period: terms.period,
+      params: {
+        ...terms.params,
+        window: String(terms.params.window),
+        challengeWindow: String(terms.params.challengeWindow),
+      },
+      organiser: { address: h.owner.wallet.address },
+      approved: 0,
+      status: "forming",
+    });
+    expect(await h.call(path)).toEqual({ items: [summary], next: null });
+    await h.call(detail + "/join", undefined, body, 401);
+    expect(await h.call(detail + "/join", member.token, body)).toMatchObject({
+      decision: "pending",
+    });
+    await h.call(h.path(), member.token, undefined, 403);
+    await h.call(
+      h.path("members/decision"),
+      h.owner.token,
+      { lockHash: member.wallet.lockHash, decision: "approved" },
+      200,
+    );
+    await h.call(h.path(), member.token);
+    await h.call(h.path("listing"), member.token, { listed: false }, 403);
+    await h.stop();
+    await h.start();
+    expect(await h.call(detail)).toEqual({ ...summary, approved: 1 });
+    await h.call(h.path("listing"), h.owner.token, { listed: false }, 200);
+    expect(await h.call(path)).toEqual({ items: [], next: null });
+    await h.call(detail, undefined, undefined, 404);
+    await h.call(h.path(), member.token);
+  });
+
   it("replays the five-member vector through HTTP, including confirmed refunds and a persisted retry", async () => {
     const h = (harness = new Harness());
     await h.start();

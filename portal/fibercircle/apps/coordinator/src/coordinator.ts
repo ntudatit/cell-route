@@ -33,6 +33,7 @@ import {
 import type { Store } from "./store.js";
 
 export interface CircleInput {
+  listed?: boolean;
   name: string;
   params: CircleParams;
   asset: string;
@@ -163,6 +164,7 @@ export class Coordinator {
       id: randomUUID(),
       revision: 0,
       name: input.name,
+      listed: input.listed === true,
       organiser,
       state,
       asset: input.asset,
@@ -208,10 +210,33 @@ export class Coordinator {
     return circle;
   }
 
+  setListing(id: string, wallet: Wallet, listed: boolean) {
+    return this.#change(id, (circle, emit) => {
+      this.#organiser(circle, wallet);
+      circle.listed = listed;
+      emit(listed ? "circle-listed" : "circle-unlisted");
+    });
+  }
+
   join(token: string, wallet: Wallet, fiberKey: string): Promise<Circle> {
-    return this.#change(this.invite(token).id, (circle, emit) => {
+    return this.applyForSeat(this.invite(token).id, wallet, fiberKey, token);
+  }
+
+  applyForSeat(
+    id: string,
+    wallet: Wallet,
+    fiberKey: string,
+    token?: string,
+  ): Promise<Circle> {
+    return this.#change(id, (circle, emit) => {
+      if (token === undefined)
+        requireApi(circle.listed, 404, "Public circle not found");
+      else requireApi(circle.invite === token, 404, "Invite not found");
       requireApi(
-        circle.state.status === "forming" && circle.invite === token,
+        circle.state.status === "forming" &&
+          (token !== undefined ||
+            circle.applicants.filter((item) => item.decision === "approved")
+              .length < circle.state.params.n),
         409,
         "Circle is no longer accepting requests",
       );
@@ -1012,6 +1037,7 @@ export class Coordinator {
     return {
       id: circle.id,
       name: circle.name,
+      listed: !!circle.listed,
       organiser: circle.organiser,
       asset: circle.asset,
       chainId: circle.chainId,

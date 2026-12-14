@@ -12,7 +12,7 @@ import {
   prepareCircle,
   type Action,
 } from "../src/circle-tx";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 
 const hash = (i: number) => "0x" + i.toString(16).padStart(64, "0");
 async function fixture() {
@@ -50,7 +50,7 @@ async function fixture() {
   return { c, r };
 }
 describe("CKB first round", () => {
-  it("assembles ten linked CCC transactions with fixture wallet cells", async () => {
+  it("assembles a complete five-round CCC cycle and vault release", async () => {
     const { c, r } = await fixture();
     c.chainId = null;
     const script = (i: number) =>
@@ -143,11 +143,132 @@ describe("CKB first round", () => {
     r.invoices.forEach((i) => (i.status = "settled"));
     await step("close");
     expect(c.chain.state?.number).toBe(2);
-    if (process.env.CIRCLE_VM_FIXTURE === "1")
+    // Continue the same chain of outputs. A distinct sponsor pays fees so
+    // the winner receives exactly the deposit release required by the lock.
+    const sponsor = ccc.Script.from({
+      codeHash: mock.hash(),
+      hashType: "type",
+      args: "0xff",
+    });
+    const type = live[0]!.cellOutput.type!;
+    const deadline = timestamp / 1000n + BigInt(c.params.window);
+    function transition(
+      action: "commit" | "open" | "close" | "release",
+      who: number,
+    ) {
+      const plan = buildTransition(c, action, 5, deadline, type);
+      expect(plan.before!.data).toBe(live[0]!.outputData);
+      const lock = locks[who]!;
+      const tx = ccc.Transaction.from({
+        cellDeps: [
+          { outPoint: { txHash: dep.txHash, index: 0 }, depType: "code" },
+          { outPoint: mockDep, depType: "code" },
+        ],
+      });
+      const external = (num: number, actor: ccc.Script) =>
+        ccc.Cell.from({
+          outPoint: { txHash: hash(num + txs.length), index: 0 },
+          cellOutput: { capacity: 500000000000n, lock: actor },
+          outputData: "0x",
+        });
+      tx.addInput(external(110, lock));
+      tx.addInput(external(210, sponsor));
+      for (const cell of live.slice(0, 1 + plan.before!.vaults.length))
+        tx.addInput(cell);
+      tx.setWitnessArgsAt(2, { inputType: plan.witness });
+      if (action === "open") {
+        tx.inputs[2]!.since = 0xc000000000000000n + BigInt(c.period);
+        tx.headerDeps.push(ccc.hexFrom(hash(140)));
+      }
+      tx.addOutput(plan.after.output, plan.after.data);
+      for (const v of plan.after.vaults) tx.addOutput(v);
+      for (const [key, capacity] of plan.payouts) {
+        if (key !== lock.hash())
+          tx.addOutput({
+            lock: locks.find((l) => l.hash() === key)!,
+            capacity,
+          });
+      }
+      tx.addOutput({ lock: sponsor, capacity: 500000000000n - 100000n });
+      const before = plan.before!.vaults.reduce((n, v) => n + v.capacity, 0n);
+      const after = plan.after.vaults.reduce((n, v) => n + v.capacity, 0n);
+      const other = [...plan.payouts].reduce(
+        (sum, [key, value]) => (key === lock.hash() ? sum : sum + value),
+        0n,
+      );
+      tx.addOutput({ lock, capacity: 500000000000n + before - after - other });
+      txs.push(ccc.hexFrom(tx.toBytes()));
+      live = tx.outputs.map((cellOutput, index) =>
+        ccc.Cell.from({
+          cellOutput,
+          outputData: tx.outputsData[index]!,
+          outPoint: { txHash: tx.hash(), index },
+        }),
+      );
+      return decodeCircleCell(plan.after.data);
+    }
+    let state = decodeCircleCell(live[0]!.outputData);
+    function sync() {
+      c.roundNumber = state.number;
+      state.members.forEach((member, i) =>
+        Object.assign(c.applicants[i]!.position!, member),
+      );
+    }
+    for (let number = 2; number <= 5; number++) {
+      sync();
+      const seed = new Uint8Array(32).fill(20 + number);
+      const proof = await anchoredDraw(seed, c.chainId!, number, []);
+      const winner = number - 1;
+      Object.assign(r, {
+        number,
+        winner,
+        commit: await commit(seed),
+        seed: ccc.hexFrom(seed).slice(2),
+        drawProof: proof.proof,
+        drawTranscript: proof.transcript,
+      });
+      r.invoices = locks.flatMap((_, i) =>
+        i === winner
+          ? []
+          : [
+              {
+                memberIndex: i,
+                status: "settled" as const,
+                hash: hash(number * 10 + i),
+                paidReported: true,
+              },
+            ],
+      );
+      transition("commit", 0);
+      c.applicants[winner]!.position!.deposit = String(
+        BigInt(5 - number) * 10000000000n > 20000000000n
+          ? BigInt(5 - number) * 10000000000n
+          : 20000000000n,
+      );
+      transition("open", winner);
+      state = transition("close", winner);
+      expect(state.number).toBe(number + 1);
+    }
+    sync();
+    c.round = null;
+    expect(
+      state.members.every(
+        (m) => m.received && m.owed === "0" && m.deposit === "0",
+      ),
+    ).toBe(true);
+    state = transition("release", 0);
+    expect(state.status).toBe("closed");
+    expect(state.bond).toBe("0");
+    expect(txs).toHaveLength(23);
+    if (process.env.CIRCLE_VM_FIXTURE === "1") {
+      mkdirSync(new URL("../../../contracts/target/", import.meta.url), {
+        recursive: true,
+      });
       writeFileSync(
         new URL("../../../contracts/target/browser.json", import.meta.url),
         JSON.stringify({ timestamp: Number(timestamp), txs }),
       );
+    }
   });
   it("matches the indexer for the forming roster, commit, open and indexed close", async () => {
     const { c, r } = await fixture();

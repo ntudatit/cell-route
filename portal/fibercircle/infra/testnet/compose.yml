@@ -1,18 +1,35 @@
 services:
   coordinator:
-    image: ${COORDINATOR_IMAGE:?set COORDINATOR_IMAGE}
+    build:
+      context: ../..
+      dockerfile: infra/coordinator/Dockerfile
+    image: fibercircle-coordinator:local
     restart: unless-stopped
     network_mode: host
     environment:
       CKB_NETWORK: testnet
       COORDINATOR_PORT: 8081
-      CKB_CIRCLE_CODE_HASH: ${CKB_CIRCLE_CODE_HASH:-}
+      CKB_CIRCLE_CODE_HASH: ${CKB_CIRCLE_CODE_HASH:?Run configure.mjs first}
       CKB_RPC_URL: ${CKB_RPC_URL:-https://testnet.ckbapp.dev/}
       COORDINATOR_HOST: 127.0.0.1
       COORDINATOR_WEB_ORIGIN: ${COORDINATOR_WEB_ORIGIN:?set COORDINATOR_WEB_ORIGIN}
       FIBER_INVOICE_RPC_URL: http://127.0.0.1:8230/
     volumes:
       - coordinator-data:/data
+
+  gateway:
+    image: caddy:2-alpine
+    network_mode: host
+    restart: unless-stopped
+    depends_on:
+      coordinator:
+        condition: service_healthy
+    environment:
+      FIBERCIRCLE_TESTNET_HOST: ${FIBERCIRCLE_TESTNET_HOST:?Set a public hostname}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls-data:/data
+      - tls-config:/config
 
   invoice-parser:
     image: node:24.19.0-slim
@@ -25,4 +42,6 @@ services:
       - ./parse-invoice.mjs:/app/parse-invoice.mjs:ro
 
 volumes:
+  tls-data:
+  tls-config:
   coordinator-data:

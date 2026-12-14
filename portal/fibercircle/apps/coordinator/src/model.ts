@@ -81,6 +81,7 @@ export interface ScheduledRound {
 }
 
 export interface Circle {
+  listed?: boolean;
   id: string;
   revision: number;
   name: string;

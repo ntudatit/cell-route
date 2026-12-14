@@ -35,6 +35,7 @@ import {
   type CoordinatorApi,
   type HistoryEvent,
   type Invitation,
+  type PublicCircle,
   type Membership,
   type Relay,
   type Round,
@@ -65,6 +66,7 @@ import {
 } from "./model";
 import { routingFeeCap, type Connection, type Payments } from "./payment";
 import { makeSample, sampleHistory, sampleMe } from "./sample";
+import { Directory, cadence, availability } from "./directory";
 import { PudgeReceipt } from "./pudge-receipt";
 import type { WalletAdapter, PortalAccount } from "./adapter";
 import {
@@ -85,7 +87,7 @@ type Modal =
 type SavedCircle = { id: string; name: string };
 type Path =
   | { kind: "home" | "sample" | "new" | "circles" }
-  | { kind: "circle" | "join"; id: string };
+  | { kind: "circle" | "join" | "discover"; id: string };
 
 const nav = [
   { key: "overview", icon: LayoutGrid },
@@ -102,6 +104,8 @@ const unix = () => Math.floor(Date.now() / 1000);
 function currentPath(path: string): Path {
   const a = /^\/circles\/([a-f0-9-]{36})\/?$/.exec(path);
   if (a) return { kind: "circle", id: a[1]! };
+  const listing = /^\/discover\/([a-f0-9-]{36})\/?$/.exec(path);
+  if (listing) return { kind: "discover", id: listing[1]! };
   const b = /^\/join\/([a-f0-9]{48})\/?$/.exec(path);
   if (b) return { kind: "join", id: b[1]! };
   if (path === "/new" || path === "/circles" || path === "/sample")
@@ -262,7 +266,12 @@ export function App({ api, wallet, payments, portal }: Props) {
   );
   const route = currentPath(sampleOnly ? "/sample" : (portal?.path ?? path));
   const circleId = route.kind === "circle" ? route.id : null;
-  const inviteToken = route.kind === "join" ? route.id : null;
+  const inviteToken =
+    route.kind === "join"
+      ? "/invites/" + route.id
+      : route.kind === "discover"
+        ? "/public-circles/" + route.id
+        : null;
   const [view, setView] = useState<View>("overview");
   const [session, setSession] = useState(() => {
     if (sampleOnly) return null;
@@ -279,7 +288,7 @@ export function App({ api, wallet, payments, portal }: Props) {
   const [known, setKnown] = useState<SavedCircle[]>([]);
   const [invitation, setInvitation] = useState<{
     token: string;
-    value: Invitation;
+    value: Invitation | PublicCircle;
   } | null>(null);
   const [membership, setMembership] = useState<Membership | null>(null);
   const [events, setEvents] = useState<HistoryEvent[]>([]);
@@ -299,6 +308,8 @@ export function App({ api, wallet, payments, portal }: Props) {
   const circle = circleResult?.id === circleId ? circleResult : null;
   const invitationValue =
     invitation?.token === inviteToken ? invitation.value : null;
+  const listing =
+    invitationValue && "approved" in invitationValue ? invitationValue : null;
   const preview =
     route.kind === "sample" || (route.kind === "home" && !session);
   const shown = preview ? sampleCircle : circle;
@@ -510,8 +521,8 @@ export function App({ api, wallet, payments, portal }: Props) {
     const controller = new AbortController();
     setReadError("");
     void api
-      .call<Invitation>(
-        `/invites/${inviteToken}`,
+      .call<Invitation | PublicCircle>(
+        inviteToken,
         null,
         undefined,
         controller.signal,
@@ -751,7 +762,7 @@ export function App({ api, wallet, payments, portal }: Props) {
     }
     operate(async () => {
       const result = await api.call<Membership>(
-        `/invites/${inviteToken}/join`,
+        inviteToken + "/join",
         session,
         { fiberKey: connection.publicKey },
       );
@@ -794,6 +805,7 @@ export function App({ api, wallet, payments, portal }: Props) {
     const base = String(data.get("base") ?? "").trim();
     const result = await api.call<Circle>("/circles", session, {
       name: String(data.get("name")).trim(),
+      ...(portal && { listed: data.has("listed") }),
       asset: String(data.get("asset")),
       bond: parseAmount(String(data.get("bond"))).toString(),
       liquidityProvider: String(data.get("liquidity")),
@@ -1354,15 +1366,24 @@ export function App({ api, wallet, payments, portal }: Props) {
   const message =
     feedback ??
     (readableError ? { kind: "error" as const, text: readableError } : null);
-  const pageTitle = shown
-    ? t[view]
-    : route.kind === "new"
-      ? t.createTitle
-      : route.kind === "join"
-        ? t.inviteTitle
-        : route.kind === "circle"
-          ? t.yourCircle
-          : t.myCircles;
+  const pageTitle =
+    portal && route.kind === "circles"
+      ? vi
+        ? "Khám phá các vòng"
+        : "Explore circles"
+      : shown
+        ? t[view]
+        : route.kind === "new"
+          ? t.createTitle
+          : route.kind === "discover"
+            ? vi
+              ? "Thông tin vòng"
+              : "Circle details"
+            : route.kind === "join"
+              ? t.inviteTitle
+              : route.kind === "circle"
+                ? t.yourCircle
+                : t.myCircles;
   const savedMembership = membership?.id === circleId ? membership : null;
 
   return (
@@ -1499,7 +1520,7 @@ export function App({ api, wallet, payments, portal }: Props) {
                 className="text-button"
                 onClick={() => navigate("/circles")}
               >
-                ← {t.myCircles}
+                ← {vi ? "Danh sách vòng" : "All circles"}
               </button>
             )}
             {shown && mobileNav}
@@ -1576,6 +1597,32 @@ export function App({ api, wallet, payments, portal }: Props) {
             >
               {message.text}
             </p>
+          )}
+          {portal && organise && circle && (
+            <section className="card directory-heading">
+              <span>
+                {circle.listed
+                  ? vi
+                    ? "Hiển thị trong danh sách công khai"
+                    : "Listed in public circles"
+                  : vi
+                    ? "Chỉ qua lời mời"
+                    : "Invite only"}
+              </span>
+              <button
+                className="text-button"
+                disabled={busy}
+                onClick={() => mutate("/listing", { listed: !circle.listed })}
+              >
+                {circle.listed
+                  ? vi
+                    ? "Ẩn khỏi danh sách"
+                    : "Unlist circle"
+                  : vi
+                    ? "Công khai vòng"
+                    : "List publicly"}
+              </button>
+            </section>
           )}
           {circle && session && circle.asset === CKB && (
             <Suspense fallback={null}>
@@ -1680,17 +1727,12 @@ export function App({ api, wallet, payments, portal }: Props) {
               }
             />
           )}
+          {portal && route.kind === "circles" && (
+            <Directory api={api} locale={locale} navigate={navigate} />
+          )}
           {!shown && (route.kind === "circles" || route.kind === "home") && (
             <section className="card chooser circle-list">
-              {portal && !known.length ? (
-                <h2>
-                  {locale === "vi"
-                    ? "Góp hụi theo kỳ trên CKB Testnet"
-                    : "Save together on CKB Testnet"}
-                </h2>
-              ) : (
-                !portal && <h2>{t.myCircles}</h2>
-              )}
+              <h2>{t.myCircles}</h2>
               {known.length > 0 ? (
                 <ul className="saved-list">
                   {known.map((entry) => (
@@ -1732,6 +1774,13 @@ export function App({ api, wallet, payments, portal }: Props) {
             (session || account?.supported ? (
               <CreateForm
                 t={t}
+                listingLabel={
+                  portal
+                    ? vi
+                      ? "Công khai tên vòng, điều khoản và địa chỉ chủ vòng để mọi người có thể xin tham gia."
+                      : "List the circle name, terms and organiser address publicly so anyone can request to join."
+                    : undefined
+                }
                 lockHash={knownLock}
                 busy={busy}
                 submit={createCircle}
@@ -1755,7 +1804,15 @@ export function App({ api, wallet, payments, portal }: Props) {
                 <UsersRound size={21} />
               </span>
               <h2>{invitationValue.name}</h2>
-              <p>{t.joinTerms}</p>
+              {listing && (
+                <p>
+                  {availability(listing, vi)} · {listing.approved}/
+                  {listing.params.n} {t.members} · {cadence(listing.period, vi)}
+                </p>
+              )}
+              {(!listing ||
+                (listing.status === "forming" &&
+                  listing.approved < listing.params.n)) && <p>{t.joinTerms}</p>}
               <dl className="key-values">
                 <div>
                   <dt>{t.perMember}</dt>
@@ -1786,20 +1843,46 @@ export function App({ api, wallet, payments, portal }: Props) {
                   <dd>{shortAddress(invitationValue.organiser.address)}</dd>
                 </div>
               </dl>
-              <form onSubmit={joinCircle}>
-                <label className="check-label">
-                  <input type="checkbox" required />
-                  {t.acceptTerms}
-                </label>
-                <button className="button primary" disabled={busy}>
-                  {!session
-                    ? t.connect
-                    : !connection
-                      ? t.setupPayment
-                      : t.signJoin}
+              {listing &&
+                !known.some((entry) => entry.id === listing.id) &&
+                account?.address !== listing.organiser.address && (
+                  <button
+                    className="text-button"
+                    onClick={() => navigate(circlePath(listing.id))}
+                  >
+                    {vi
+                      ? "Đã đăng ký? Xem trạng thái của bạn"
+                      : "Already applied? View your status"}
+                  </button>
+                )}
+              {listing &&
+              (account?.address === listing.organiser.address ||
+                known.some((entry) => entry.id === listing.id)) ? (
+                <button
+                  className="button primary"
+                  onClick={() => navigate(circlePath(listing.id))}
+                >
+                  {t.yourCircle}
                   <ArrowRight size={17} />
                 </button>
-              </form>
+              ) : listing &&
+                (listing.status !== "forming" ||
+                  listing.approved >= listing.params.n) ? null : (
+                <form onSubmit={joinCircle}>
+                  <label className="check-label">
+                    <input type="checkbox" required />
+                    {t.acceptTerms}
+                  </label>
+                  <button className="button primary" disabled={busy}>
+                    {!session
+                      ? t.connect
+                      : !connection
+                        ? t.setupPayment
+                        : t.signJoin}
+                    <ArrowRight size={17} />
+                  </button>
+                </form>
+              )}
             </section>
           )}
           {!shown &&
@@ -2166,12 +2249,14 @@ export function App({ api, wallet, payments, portal }: Props) {
 }
 
 function CreateForm({
+  listingLabel,
   t,
   lockHash,
   submit,
   busy,
 }: {
   t: Copy;
+  listingLabel?: string;
   lockHash: string;
   submit: (event: FormEvent<HTMLFormElement>) => void;
   busy: boolean;
@@ -2205,14 +2290,14 @@ function CreateForm({
           </label>
           <label>
             {t.asset}
-            <select name="asset">
+            <select name="asset" defaultValue={listingLabel ? CKB : RUSD}>
               <option value={RUSD}>RUSD</option>
               <option value={CKB}>CKB</option>
             </select>
           </label>
           <label>
             {t.fee}
-            <select name="feeRate" defaultValue="1000">
+            <select name="feeRate" defaultValue={listingLabel ? "0" : "1000"}>
               <option value="1000">10%</option>
               <option value="0">0% · CKB Testnet</option>
             </select>
@@ -2302,6 +2387,12 @@ function CreateForm({
             </label>
           </div>
         </details>
+        {listingLabel && (
+          <label className="check-label">
+            <input type="checkbox" defaultChecked name="listed" />
+            {listingLabel}
+          </label>
+        )}
         <button className="button primary" disabled={busy}>
           {busy ? t.loading : t.create}
           <ArrowRight size={17} />

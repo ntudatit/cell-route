@@ -24,6 +24,11 @@ export class Store {
         id TEXT PRIMARY KEY, revision INTEGER NOT NULL, invite TEXT UNIQUE,
         chain_id TEXT UNIQUE, active INTEGER NOT NULL, data BLOB NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS directory (
+        seq INTEGER PRIMARY KEY AUTOINCREMENT,
+        circle TEXT UNIQUE NOT NULL REFERENCES circles(id),
+        summary BLOB NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS events (
         id INTEGER PRIMARY KEY, circle TEXT NOT NULL REFERENCES circles(id), data BLOB NOT NULL
       );
@@ -60,6 +65,28 @@ export class Store {
       .prepare("SELECT data FROM circles WHERE invite = ?")
       .get(token);
     return row ? (deserialize(row.data as Uint8Array) as Circle) : null;
+  }
+
+  directory(before: number) {
+    const rows = this.#db
+      .prepare(
+        "SELECT seq, summary FROM directory WHERE seq < ? ORDER BY seq DESC LIMIT 13",
+      )
+      .all(before);
+    return {
+      items: rows
+        .slice(0, 12)
+        .map((row) => deserialize(row.summary as Uint8Array)),
+      next: rows.length > 12 ? Number(rows[11]!.seq) : null,
+    };
+  }
+
+  listing(id: string) {
+    const row = this.#db
+      .prepare("SELECT summary FROM directory WHERE circle = ?")
+      .get(id);
+    requireApi(row, 404, "Public circle not found");
+    return deserialize(row.summary as Uint8Array);
   }
 
   activeCircles(): string[] {
@@ -117,6 +144,28 @@ export class Store {
           409,
           "The circle changed. Refresh and try again.",
         );
+      }
+      // Materialize only public terms, never membership records, invite tokens or proofs.
+      if (next.listed) {
+        const { id, name, asset, period, organiser, state, applicants } = next;
+        const summary = {
+          id,
+          name,
+          asset,
+          period,
+          organiser: { address: organiser.address },
+          params: state.params,
+          status: state.status,
+          approved: applicants.filter((item) => item.decision === "approved")
+            .length,
+        };
+        this.#db
+          .prepare(
+            "INSERT INTO directory(circle,summary) VALUES (?,?) ON CONFLICT(circle) DO UPDATE SET summary = excluded.summary",
+          )
+          .run(id, serialize(summary));
+      } else {
+        this.#db.prepare("DELETE FROM directory WHERE circle = ?").run(next.id);
       }
       const append = this.#db.prepare(
         "INSERT INTO events(circle, data) VALUES (?, ?)",

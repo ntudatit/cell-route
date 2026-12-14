@@ -92,6 +92,7 @@ export interface Round {
 }
 
 export interface Circle {
+  listed?: boolean;
   id: string;
   name: string;
   organiser: Wallet;
@@ -139,6 +140,12 @@ export interface Invitation {
   asset: string;
   organiser: Wallet;
   period: number;
+}
+
+export interface PublicCircle extends Omit<Invitation, "organiser"> {
+  organiser: Pick<Wallet, "address">;
+  status: Circle["status"];
+  approved: number;
 }
 
 export interface Membership {

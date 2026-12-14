@@ -12,7 +12,7 @@ use serde_json::Value;
 
 #[test]
 #[ignore = "generate contracts/target/browser.json with CIRCLE_VM_FIXTURE=1 in Vitest first"]
-fn web_first_round() {
+fn web_full_cycle() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../target");
     let fixture: Value =
         serde_json::from_slice(&std::fs::read(path.join("browser.json")).unwrap()).unwrap();
@@ -22,7 +22,7 @@ fn web_first_round() {
         .timestamp(fixture["timestamp"].as_u64().unwrap())
         .build();
     let txs = fixture["txs"].as_array().unwrap();
-    assert_eq!(txs.len(), 10);
+    assert_eq!(txs.len(), 23);
     for (step, encoded) in txs.iter().enumerate() {
         let hex = encoded.as_str().unwrap();
         let bytes: Vec<_> = (2..hex.len())
@@ -52,7 +52,7 @@ fn web_first_round() {
         for h in tx.header_deps() {
             ctx.headers.insert(h, header.clone());
         }
-        // The first input belongs to the wallet. All other inputs must resolve from earlier outputs.
+        // The first input belongs to the wallet. Circle state and vaults resolve from earlier outputs.
         let wallet = tx.outputs().into_iter().last().unwrap().lock();
         let fund = CellOutput::new_builder()
             .lock(wallet)
@@ -63,6 +63,16 @@ fn web_first_round() {
             fund,
             Bytes::new(),
         );
+        if step >= 10 {
+            // The penultimate output is the fee sponsor's change.
+            let change = tx.outputs().get(tx.outputs().len() - 2).unwrap();
+            let funding = change.as_builder().capacity(500_000_000_000u64).build();
+            ctx.create_cell_with_out_point(
+                tx.inputs().get(1).unwrap().previous_output(),
+                funding,
+                Bytes::new(),
+            );
+        }
         ctx.verify_tx(&tx, 30_000_000)
             .unwrap_or_else(|e| panic!("step {step}: {e:?}"));
         for (i, (output, data)) in tx.outputs_with_data_iter().enumerate() {

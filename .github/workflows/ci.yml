@@ -46,6 +46,17 @@ jobs:
       - run: npm ci
       - run: npm run ci:lint
       - run: npm test
+        env:
+          CIRCLE_VM_FIXTURE: "1"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.95.0"
+          targets: riscv64imac-unknown-none-elf
+      - name: Verify the five-round browser fixture and payout cells in CKB-VM
+        working-directory: portal/fibercircle/contracts
+        run: |
+          cargo build --locked --release --target riscv64imac-unknown-none-elf -p circle --bin circle
+          cargo test --locked -p circle-tests -- --include-ignored
 
   rust-service:
     runs-on: ubuntu-latest

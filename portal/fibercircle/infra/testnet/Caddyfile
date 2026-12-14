@@ -7,7 +7,14 @@
 	handle @fiber {
 		reverse_proxy 127.0.0.1:8229
 	}
-	handle {
+	@coordinator path /health /v1/*
+	handle @coordinator {
+		request_body {
+			max_size 96KB
+		}
 		reverse_proxy 127.0.0.1:8081
+	}
+	handle {
+		respond 404
 	}
 }

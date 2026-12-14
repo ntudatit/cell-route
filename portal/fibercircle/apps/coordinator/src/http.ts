@@ -84,6 +84,7 @@ function circleInput(input: unknown): CircleInput {
     "period",
     "requestWindow",
     "fallbackOrder",
+    "listed",
   ]);
   const params = fields(body.params, [
     "n",
@@ -96,6 +97,11 @@ function circleInput(input: unknown): CircleInput {
     "lpShareBp",
     "depositShareBp",
   ]);
+  requireApi(
+    body.listed === undefined || typeof body.listed === "boolean",
+    400,
+    "Invalid listing flag",
+  );
   const n = int(params.n, 5, 20);
   requireApi(
     body.fallbackOrder === undefined ||
@@ -104,6 +110,7 @@ function circleInput(input: unknown): CircleInput {
     "Invalid fallback order length",
   );
   return {
+    listed: body.listed === true,
     name: string(body.name, 120).trim(),
     asset: body.asset === undefined ? ckbAsset : hash(body.asset),
     bond: amount(body.bond),
@@ -233,6 +240,18 @@ export function createCoordinatorServer(
       return send(res, 201, { token, expiresAt, wallet });
     }
 
+    if (read && path === "/v1/public-circles") {
+      const before = int(
+        Number(url.searchParams.get("before") ?? Number.MAX_SAFE_INTEGER),
+        1,
+      );
+      return send(res, 200, service.store.directory(before));
+    }
+    const listing = /^\/v1\/public-circles\/([a-f0-9-]{36})(\/join)?$/.exec(
+      path,
+    );
+    if (read && listing && !listing[2])
+      return send(res, 200, service.store.listing(listing[1]!));
     const inviteMatch = /^\/v1\/invites\/([0-9a-f]{48})(\/join)?$/.exec(path);
     if (read && inviteMatch && !inviteMatch[2]) {
       const { id, name, state, asset, organiser, period } = service.invite(
@@ -254,14 +273,16 @@ export function createCoordinatorServer(
       ? service.store.session(digest(bearer[1]!), service.now())
       : null;
     requireApi(wallet, 401, "Wallet session required");
-    if (post && inviteMatch?.[2]) {
+    if (post && (inviteMatch?.[2] || listing?.[2])) {
       const data = fields(await json(req), ["fiberKey"]);
       const fiberKey = string(
         data.fiberKey,
         66,
         /^(?:02|03)[0-9a-fA-F]{64}$/,
       ).toLowerCase();
-      const circle = await service.join(inviteMatch[1]!, wallet, fiberKey);
+      const circle = listing
+        ? await service.applyForSeat(listing[1]!, wallet, fiberKey)
+        : await service.join(inviteMatch![1]!, wallet, fiberKey);
       return send(res, 201, service.membership(circle, wallet));
     }
     if (post && path === "/v1/circles") {
@@ -313,6 +334,16 @@ export function createCoordinatorServer(
     requireApi(post, 404, "Route not found");
     const input = await json(req);
     switch (action) {
+      case "listing": {
+        const data = fields(input, ["listed"]);
+        requireApi(
+          typeof data.listed === "boolean",
+          400,
+          "Invalid listing flag",
+        );
+        const updated = await service.setListing(id, wallet, data.listed);
+        return send(res, 200, service.publicState(updated, wallet));
+      }
       case "invite": {
         fields(input, []);
         const token = await service.makeInvite(id, wallet);
