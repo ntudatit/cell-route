@@ -12,4 +12,5 @@ if (!existsSync(marker) || readFileSync(marker, "utf8") !== digest) {
   npm("ci", "--no-audit", "--no-fund");
   writeFileSync(marker, digest);
 }
-npm("run", "build", "--workspace", "@fibercircle/rules");
+if (process.env.npm_lifecycle_event === "predev") npm("run", "ci:build:coordinator");
+else npm("run", "build", "--workspace", "@fibercircle/rules");

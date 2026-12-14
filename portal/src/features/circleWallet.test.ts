@@ -6,7 +6,10 @@ import {
   matchesAccount,
   validateChallenge,
 } from "../../fibercircle/apps/web/src/portal-session";
-import type { Circle } from "../../fibercircle/apps/web/src/api";
+import {
+  CoordinatorApi,
+  type Circle,
+} from "../../fibercircle/apps/web/src/api";
 
 const prepare = vi.hoisted(() => vi.fn());
 vi.mock("@cellroute/circle-tx", () => ({ prepareCircle: prepare }));
@@ -154,5 +157,48 @@ describe("FiberCircle portal wallet", () => {
     wallet.address = "ckt1other";
     await expect(draft.submit(receipt)).rejects.toThrow();
     expect(signer.sendTransaction).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("FiberCircle coordinator failures", () => {
+  it.each([new Response("", { status: 500 }), new Response("<html></html>")])(
+    "reports an unavailable coordinator for proxy and static host responses",
+    async (response) => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+      try {
+        const api = new CoordinatorApi("/fibercircle-api");
+        await expect(api.challenge("ckt1test")).rejects.toMatchObject({
+          status: 503,
+        });
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
+  it("invalidates only the session rejected by the server", async () => {
+    const api = new CoordinatorApi("/fibercircle-api");
+    const { session } = setup();
+    api.onUnauthorized = vi.fn();
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockImplementation(async () =>
+          Response.json({ error: "Expired" }, { status: 401 }),
+        ),
+    );
+    try {
+      await expect(api.challenge("ckt1test")).rejects.toMatchObject({
+        status: 401,
+      });
+      expect(api.onUnauthorized).not.toHaveBeenCalled();
+      await expect(api.call("/circles", session)).rejects.toMatchObject({
+        status: 401,
+      });
+      expect(api.onUnauthorized).toHaveBeenCalledWith(session);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

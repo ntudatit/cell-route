@@ -228,8 +228,8 @@ export function App({ api, wallet, payments, portal }: Props) {
                   ? "Đổi ví"
                   : "Switch wallet"
                 : vi
-                  ? "Đăng nhập FiberCircle"
-                  : "Sign in to FiberCircle",
+                  ? "Xác minh ví"
+                  : "Verify wallet",
             connectTitle: vi ? "Ví CellRoute" : "Portal wallet",
             connectDescription: !account.address
               ? vi
@@ -240,14 +240,18 @@ export function App({ api, wallet, payments, portal }: Props) {
                   ? "Hãy chọn ví JoyID hoặc CKB secp256k1 trên Testnet."
                   : "Select a JoyID or CKB secp256k1 wallet on Testnet."
                 : vi
-                  ? "Ký thông điệp đăng nhập bằng ví đang kết nối. Không gửi giao dịch."
-                  : "Sign a login message with your connected wallet. No transaction will be sent.",
+                  ? "Ký một thông điệp để xác minh ví CellRoute. Không gửi giao dịch."
+                  : "Verify your connected wallet with a message signature. No transaction will be sent.",
             accountError: vi
-              ? "Đăng nhập lại bằng ví CellRoute."
-              : "Sign in again with your portal wallet.",
+              ? "Phiên hoặc chữ ký không hợp lệ. Hãy xác minh lại ví."
+              : "Session or signature invalid. Verify your wallet again.",
+            confirmSignIn: vi ? "Ký xác minh ví" : "Sign to verify wallet",
+            unavailable: vi
+              ? "Không kết nối được với máy chủ FiberCircle. Hãy thử lại sau."
+              : "FiberCircle coordinator unavailable. Please try again later.",
             confirmDescription: vi
-              ? "Kiểm tra thông điệp trước khi ký bằng ví CellRoute."
-              : "Review the message before signing with your portal wallet.",
+              ? "Kiểm tra thông điệp trước khi ký bằng ví CellRoute. Không gửi giao dịch."
+              : "Review this message before signing with your portal wallet. No transaction will be sent.",
             signOut: vi ? "Đăng xuất FiberCircle" : "Sign out of FiberCircle",
           }
         : copy[locale],
@@ -291,6 +295,7 @@ export function App({ api, wallet, payments, portal }: Props) {
   const [readError, setReadError] = useState("");
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
+  const pendingCreate = useRef<FormData | null>(null);
   const circle = circleResult?.id === circleId ? circleResult : null;
   const invitationValue =
     invitation?.token === inviteToken ? invitation.value : null;
@@ -347,22 +352,29 @@ export function App({ api, wallet, payments, portal }: Props) {
 
   useEffect(() => {
     if (!session || !account) return;
+    const invalidate = (rejected: Session) => {
+      if (rejected !== session || account.session.current !== session) return;
+      account.session.current = null;
+      payments.disconnect();
+      setSession(null);
+      setConnection(null);
+      setCircle(null);
+      setModal(null);
+    };
+    api.onUnauthorized = invalidate;
     const timer = window.setTimeout(
-      () => {
-        if (account.session.current === session) account.session.current = null;
-        payments.disconnect();
-        setSession(null);
-        setConnection(null);
-        setCircle(null);
-        setModal(null);
-      },
+      () => invalidate(session),
       Math.max(0, session.expiresAt * 1000 - Date.now()),
     );
-    return () => window.clearTimeout(timer);
-  }, [session, account, payments]);
+    return () => {
+      api.onUnauthorized = undefined;
+      window.clearTimeout(timer);
+    };
+  }, [session, account, payments, api]);
   const embedded = Boolean(portal);
   useEffect(() => {
     if (!portal?.path) return;
+    pendingCreate.current = null;
     setView("overview");
     setModal(null);
     setFeedback(null);
@@ -386,16 +398,15 @@ export function App({ api, wallet, payments, portal }: Props) {
   useEffect(() => {
     void makeSample().then(setSample);
   }, []);
+  const knownLock =
+    session?.wallet.lockHash ?? (account?.supported ? account.lockHash : "");
   useEffect(() => {
     setKnown(
-      session
-        ? readLocal<SavedCircle[]>(
-            "fibercircle-known:" + session.wallet.lockHash,
-            [],
-          )
+      knownLock
+        ? readLocal<SavedCircle[]>("fibercircle-known:" + knownLock, [])
         : [],
     );
-  }, [session]);
+  }, [knownLock]);
 
   function remember(id: string, name: string, who: Session) {
     const storageKey = "fibercircle-known:" + who.wallet.lockHash;
@@ -676,7 +687,7 @@ export function App({ api, wallet, payments, portal }: Props) {
   function signIn() {
     operate(async () => {
       if (!challenge || challenge.expiresAt <= unix()) {
-        const address = await wallet.connect();
+        const address = account?.address ?? (await wallet.connect());
         if (!address.startsWith("ckt1")) throw new Error("Testnet required");
         const data = await api.challenge(address);
         if (account) {
@@ -694,7 +705,10 @@ export function App({ api, wallet, payments, portal }: Props) {
       else sessionStorage.setItem(sessionKey, JSON.stringify(next));
       setSession(next);
       setModal(null);
-      if (route.kind === "home" || route.kind === "sample")
+      const draft = pendingCreate.current;
+      pendingCreate.current = null;
+      if (draft && route.kind === "new") await submitCircle(draft, next);
+      else if (route.kind === "home" || route.kind === "sample")
         navigate("/circles");
     });
   }
@@ -766,41 +780,41 @@ export function App({ api, wallet, payments, portal }: Props) {
 
   function createCircle(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const data = new FormData(event.currentTarget);
     if (!session) {
+      pendingCreate.current = data;
       show("wallet");
       return;
     }
-    const data = new FormData(event.currentTarget);
-    operate(async () => {
-      const contribution = parseAmount(String(data.get("contribution")));
-      const base = String(data.get("base") ?? "").trim();
-      const result = await api.call<Circle>("/circles", session, {
-        name: String(data.get("name")).trim(),
-        asset: String(data.get("asset")),
-        bond: parseAmount(String(data.get("bond"))).toString(),
-        liquidityProvider: String(data.get("liquidity")),
-        period: Number(data.get("period")) * 86400,
-        requestWindow: Number(data.get("requests")) * 60,
-        params: {
-          n: Number(data.get("size")),
-          contribution: contribution.toString(),
-          baseDeposit: (base
-            ? parseAmount(base)
-            : contribution * 2n
-          ).toString(),
-          commission: parseAmount(
-            String(data.get("commission") || "0"),
-          ).toString(),
-          window: Number(data.get("window")) * 3600,
-          challengeWindow: Number(data.get("review")) * 60,
-          feeRateBp: Number(data.get("feeRate")),
-          lpShareBp: 2000,
-          depositShareBp: 5000,
-        },
-      });
-      remember(result.id, result.name, session);
-      navigate(circlePath(result.id));
+    operate(() => submitCircle(data, session));
+  }
+
+  async function submitCircle(data: FormData, session: Session) {
+    const contribution = parseAmount(String(data.get("contribution")));
+    const base = String(data.get("base") ?? "").trim();
+    const result = await api.call<Circle>("/circles", session, {
+      name: String(data.get("name")).trim(),
+      asset: String(data.get("asset")),
+      bond: parseAmount(String(data.get("bond"))).toString(),
+      liquidityProvider: String(data.get("liquidity")),
+      period: Number(data.get("period")) * 86400,
+      requestWindow: Number(data.get("requests")) * 60,
+      params: {
+        n: Number(data.get("size")),
+        contribution: contribution.toString(),
+        baseDeposit: (base ? parseAmount(base) : contribution * 2n).toString(),
+        commission: parseAmount(
+          String(data.get("commission") || "0"),
+        ).toString(),
+        window: Number(data.get("window")) * 3600,
+        challengeWindow: Number(data.get("review")) * 60,
+        feeRateBp: Number(data.get("feeRate")),
+        lpShareBp: 2000,
+        depositShareBp: 5000,
+      },
     });
+    remember(result.id, result.name, session);
+    navigate(circlePath(result.id));
   }
 
   async function freshRound(expected: Round): Promise<Circle> {
@@ -1701,7 +1715,7 @@ export function App({ api, wallet, payments, portal }: Props) {
                 >
                   {t.openSample}
                 </button>
-                {!session && (
+                {!session && !account?.supported && (
                   <button
                     className="button primary"
                     onClick={() => show("wallet")}
@@ -1715,10 +1729,10 @@ export function App({ api, wallet, payments, portal }: Props) {
           )}
           {!shown &&
             route.kind === "new" &&
-            (session ? (
+            (session || account?.supported ? (
               <CreateForm
                 t={t}
-                session={session}
+                lockHash={knownLock}
                 busy={busy}
                 submit={createCircle}
               />
@@ -1848,7 +1862,10 @@ export function App({ api, wallet, payments, portal }: Props) {
       {modal && (
         <ModalFrame
           t={t}
-          close={() => setModal(null)}
+          close={() => {
+            pendingCreate.current = null;
+            setModal(null);
+          }}
           title={
             {
               wallet: sampleOnly ? t.sample : t.connectTitle,
@@ -2150,12 +2167,12 @@ export function App({ api, wallet, payments, portal }: Props) {
 
 function CreateForm({
   t,
-  session,
+  lockHash,
   submit,
   busy,
 }: {
   t: Copy;
-  session: Session;
+  lockHash: string;
   submit: (event: FormEvent<HTMLFormElement>) => void;
   busy: boolean;
 }) {
@@ -2278,7 +2295,7 @@ function CreateForm({
               {t.liquidity}
               <input
                 name="liquidity"
-                defaultValue={session.wallet.lockHash}
+                defaultValue={lockHash}
                 pattern="0x[0-9a-fA-F]{64}"
                 required
               />

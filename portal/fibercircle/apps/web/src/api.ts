@@ -172,6 +172,8 @@ export class ApiError extends Error {
 export class CoordinatorApi {
   constructor(readonly base: string) {}
 
+  onUnauthorized?: (session: Session) => void;
+
   async call<T>(
     path: string,
     session?: Session | null,
@@ -188,7 +190,11 @@ export class CoordinatorApi {
       signal,
       cache: "no-store",
     });
-    const result = (await response.json()) as T & { error?: string };
+    if (session && response.status === 401) this.onUnauthorized?.(session);
+    const result = (await response.json().catch(() => {
+      // Vite can return an empty proxy error and static hosts can serve index.html.
+      throw new ApiError(503, "Invalid coordinator response");
+    })) as T & { error?: string };
     if (!response.ok)
       throw new ApiError(response.status, result.error ?? "Coordinator error");
     return result;

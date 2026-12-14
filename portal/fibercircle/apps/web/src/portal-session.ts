@@ -8,9 +8,11 @@ export function matchesAccount(
   return (
     !!session &&
     account.supported &&
+    typeof session.token === "string" &&
     !!session.token &&
+    Number.isSafeInteger(session.expiresAt) &&
     session.expiresAt > Date.now() / 1000 &&
-    session.wallet.address === account.address &&
+    session.wallet?.address === account.address &&
     session.wallet.lockHash === account.lockHash
   );
 }
@@ -26,7 +28,8 @@ export function validateChallenge(
   data: { challengeId: string; message: string; expiresAt: number },
   address: string,
 ) {
-  const lines = data.message.split("\n");
+  const lines =
+    typeof data?.message === "string" ? data.message.split("\n") : [];
   if (
     lines.length !== 5 ||
     lines[0] !== "FiberCircle sign-in" ||
