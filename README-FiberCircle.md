@@ -1,32 +1,91 @@
-# FiberCircle | Proof of Concept Report
+# FiberCircle | Community savings on Nervos CKB and Fiber
 
-**28 November – 14 December 2026** · Nervos CKB Testnet · [CellRoute Portal](https://cellroute.vercel.app/fibercircle/circles)
+**Proof of concept report · 28 November – 14 December 2026 · CKB Testnet**
 
-FiberCircle brings rotating savings groups, known in Vietnam as *hụi*, to the Nervos ecosystem. Members contribute a fixed amount each round. One member receives the pool, and the group repeats the process until everyone has received once. Fiber handles recurring payments. A Rust contract on CKB Layer 1 (L1) defines how the group can lock and release collateral.
+[Try the demo](https://cellroute.vercel.app/fibercircle/circles) · [Inspect all 20 payments](portal/fibercircle/deployments/browser-cycle.json) · [Review the code](portal/fibercircle/) · [Sponsor a milestone](#funding-request)
 
-**We are seeking USD 500 per month for three months, USD 1,500 in total.** The next milestone is a five-person circle that participants can complete entirely through the Portal, from joining and signing through the final return of collateral.
+## Executive summary
 
-[Try the Testnet demo](https://cellroute.vercel.app/fibercircle/circles) · [Read the specification](portal/fibercircle/spec/SPEC.md) · [Review the source](portal/fibercircle/) · [Discuss sponsorship](https://github.com/ntudatit/cell-route/issues/new)
+Five browser wallets completed a rotating savings cycle on Fiber Testnet. Across five rounds, the wallets exchanged **20 payments of 1 CKB each** and paid **0.02 CKB in routing fees**. A separate funded test exercised a Rust collateral contract on CKB through its first round.
 
-## What the proof of concept demonstrated
+**We are seeking USD 500 per month for three months, USD 1,500 in total.** The goal is to bring both results together in one public Testnet pilot. Participants should be able to join from their own devices, complete every round and account for the return of their collateral without a developer running scripts for them.
 
-Five independent Chrome wallets completed five rounds over the public Bracer router. In each round, four members sent 1 Testnet CKB each to the fifth member. Every wallet received once, sent four times and finished with the same available channel balance.
+## The problem behind FiberCircle
 
-| Browser payment trial | Result |
+In Vietnam, a rotating savings and credit association (ROSCA) is known as *hụi*. Imagine five friends who agree to contribute one unit each week. Each week, a different member receives the other four contributions. Someone who receives first still owes four future payments. The last recipient depends on everyone else keeping that promise.
+
+Three questions matter when a payment is late or disputed. Who has paid? Whose turn is it to receive? What happens to the money already committed? FiberCircle gives the group a shared record of its rules and payment history. The next step is to make those answers verifiable even when the organiser or a member goes offline.
+
+## Why Nervos CKB and Fiber
+
+- **Fiber handles recurring contributions.** A hold invoice lets the recipient wait for the other contributions before settling. The browser trial tested whether small payments could move repeatedly through a public router.
+- **CKB holds the collateral rules.** Cells represent circle state and vault balances. The Rust contract checks who may change that state and how funds can be released. A payment hash alone cannot establish that a transfer settled.
+- **The Portal connects the two.** Members can read the terms in English or Vietnamese and use their Portal wallet to sign. The browser runs a separate Fiber node with its own channel and recovery requirements.
+
+```mermaid
+flowchart LR
+    A[Member] --> B[CellRoute Portal]
+    B --> C[Portal wallet]
+    C -->|Sign L1 transactions| D[CKB Testnet contract]
+    B --> E[Browser Fiber node]
+    E <-->|WSS| F[Public Fiber router]
+    F <--> G[Other members]
+    B -->|Circle requests| H[Coordinator on Render]
+    H -->|Read contract state| D
+    H --> I[(Neon PostgreSQL)]
+```
+
+The diagram shows the hosted architecture. The five-round trial used a local coordinator with Neon and called the browser payment runtime directly. It did not exercise the complete hosted signing flow.
+
+## Try the public demo
+
+![Three public Testnet circles with their contribution amounts, schedules and open seats](portal/fibercircle/deployments/public-circles.png)
+
+Anyone can browse the terms without a wallet. To apply, connect a supported Testnet wallet, sign the login message, connect Fiber and submit a request. The organiser reviews applications manually.
+
+| Circle | Members planned | Contribution per member | Schedule |
+|---|---:|---:|---|
+| [Saigon Coffee](https://cellroute.vercel.app/fibercircle/discover/95180ae3-e81e-440b-acec-8dabf7a5bb86) | 5 | 1 CKB | Weekly |
+| [Hanoi Savings](https://cellroute.vercel.app/fibercircle/discover/d835beca-d7bb-4dc4-9362-65fefb4ff8a5) | 8 | 2 CKB | Every 14 days |
+| [CKB Builders](https://cellroute.vercel.app/fibercircle/discover/a3c8cd56-6589-4bfe-9dfa-256f3226222d) | 10 | 5 CKB | Every 30 days |
+
+**Use Testnet assets only.** These listings demonstrate discovery and applications. The eight- and ten-member examples exceed the current invoice verifier's concurrency limit. No public listing has been verified through a complete collateral-backed cycle.
+
+## Evidence from the five-round browser trial
+
+On 14 December, one operator used five separate Chrome profiles and Testnet keys. Each profile connected to Bracer over WSS. The test driver used short rounds and a fixed fallback order. The wallet numbers below match the zero-based member IDs in the [redacted JSON receipt](portal/fibercircle/deployments/browser-cycle.json).
+
+| Round | Recipient | Paying wallets | Received | Completed UTC | Sender and recipient confirmed |
+|---|---|---|---:|---|---:|
+| 1 | Wallet 0 | 1, 2, 3, 4 | 4 CKB | 15:40:18 | 4/4 |
+| 2 | Wallet 1 | 0, 2, 3, 4 | 4 CKB | 15:41:11 | 4/4 |
+| 3 | Wallet 2 | 0, 1, 3, 4 | 4 CKB | 15:42:02 | 4/4 |
+| 4 | Wallet 3 | 0, 1, 2, 4 | 4 CKB | 15:42:52 | 4/4 |
+| 5 | Wallet 4 | 0, 1, 2, 3 | 4 CKB | 15:43:49 | 4/4 |
+| **Total** | **5 recipients** | **4 payments each** | **20 CKB** | | **20/20** |
+
+Each wallet sent 4 CKB, received 4 CKB and paid 0.004 CKB in routing fees. Its available channel balance moved from 400 to 399.996 CKB. The coordinator recorded the circle as `closed`.
+
+| Cost or funding requirement | Testnet CKB |
 |---|---:|
-| Members and completed rounds | 5 members, 5 rounds |
-| Payments confirmed by both sender and recipient | 20 of 20 |
-| Total value transferred | 20 Testnet CKB |
-| Total Fiber routing fees | 0.0200000 CKB |
-| Wallet distribution and channel opening fees | 0.0002032 CKB |
-| Total observed fees | 0.0202032 CKB |
-| Available balance per channel, before and after | 400 → 399.996 CKB |
+| Routing fees for 20 payments | 0.0200000 |
+| Wallet distribution and channel opening fees | 0.0002032 |
+| **Total observed fees** | **0.0202032** |
+| Capital allocated to five channels, still open at the end | 2,500 |
 
-The trial used short rounds, a predetermined fallback order, browser test keys and a local coordinator connected to Neon PostgreSQL. The test driver called the coordinator API and Fiber browser runtime directly. It recorded 20 distinct payment hashes, with each sender reporting `Success` and each recipient reporting `Paid`. The coordinator closed the circle.
+**The main adoption question is liquidity.** Opening a 500 CKB channel for a 1 CKB contribution is a significant hurdle. The pilot will measure how many people can reuse existing channels, how much liquidity they need and where they abandon setup. Channel funding is separate from group collateral and from fees.
 
-**The browser trial did not lock group collateral on L1.** A separate funded Testnet round exercised the contract. Combining these two paths in the public interface remains the central engineering task.
+### How to check the evidence
 
-The trial also exposed a practical barrier to adoption. Each browser funded a 500 CKB channel to make 1 CKB contributions. The five channels remained open at the end of the trial. Their combined 2,500 CKB of funding is separate from the fees above. [View the wallet funding transaction on Pudge](https://pudge.explorer.nervos.org/transaction/0x0c61c7bbd6689c32989f227847be8b460a7803192810559c01cd945511a6c812). Individual Fiber transfers occur off-chain.
+1. Open the [wallet distribution transaction on Pudge](https://pudge.explorer.nervos.org/transaction/0x0c61c7bbd6689c32989f227847be8b460a7803192810559c01cd945511a6c812). For each channel, the first 32 bytes of its `channelOutPoint` in the receipt identify the L1 funding transaction.
+2. Inspect the [20 payment records](portal/fibercircle/deployments/browser-cycle.json). Each includes the payer, recipient, payment hash, amount, fee and the observed `Success` and `Paid` states. Amounts are in shannons, with 100,000,000 shannons per CKB.
+3. From the repository root, run the [offline checker](portal/fibercircle/verify-browser-cycle.mjs) with Node.js 24. It requires no wallet, credentials, network access or package installation.
+
+```sh
+node portal/fibercircle/verify-browser-cycle.mjs
+```
+
+The checker validates distinct hashes, expected payer and recipient pairs, recorded statuses, fees and balance changes. Fiber payments occur off-chain. These records document what the clients observed and cannot independently prove settlement from L1. The trial used **no group collateral** and measured technical execution. Independent user testing remains a pilot goal.
 
 ## Work completed during the reporting period
 
@@ -40,17 +99,13 @@ The trial also exposed a practical barrier to adoption. Each browser funded a 50
 | Hosting and storage | Deployed the Portal on Vercel and the coordinator on Render Free. Added PostgreSQL persistence on Neon and a bundled signed-invoice verifier. The Testnet deployment uses public routers without a dedicated VPS. | [Service health](https://cellroute-fibercircle.onrender.com/health) · [Render Blueprint](render.yaml) · [PostgreSQL store](portal/fibercircle/apps/coordinator/src/postgres.ts) |
 | Quality checks | Passed 34 FiberCircle tests across eight files. All four CI jobs passed for the reviewed revision. | [CI run](https://github.com/ntudatit/cell-route/actions/runs/49324913384) · [Reviewed commit](https://github.com/ntudatit/cell-route/commit/8b43a7df1427c912f0ab4533c3cb6b0dc97e46fd) |
 
-## Try the public demo
+## What the CKB community gains
 
-Anyone can browse the terms without a wallet. To apply, connect a supported Testnet wallet, sign the login message, connect Fiber and submit a request. The organiser reviews applications manually.
+Other builders can already inspect the [hold-invoice browser check](portal/scripts/check-circle-runtime.mjs), [signed-invoice verifier](portal/fibercircle/infra/invoice/) and [rules test vectors](portal/fibercircle/spec/test-vectors.json). Sponsorship would fund three further public deliverables.
 
-| Circle | Members planned | Contribution per member | Schedule |
-|---|---:|---:|---|
-| [Saigon Coffee](https://cellroute.vercel.app/fibercircle/discover/95180ae3-e81e-440b-acec-8dabf7a5bb86) | 5 | 1 CKB | Weekly |
-| [Hanoi Savings](https://cellroute.vercel.app/fibercircle/discover/d835beca-d7bb-4dc4-9362-65fefb4ff8a5) | 8 | 2 CKB | Every 14 days |
-| [CKB Builders](https://cellroute.vercel.app/fibercircle/discover/a3c8cd56-6589-4bfe-9dfa-256f3226222d) | 10 | 5 CKB | Every 30 days |
-
-**Use Testnet assets only.** These listings demonstrate discovery and applications. The eight- and ten-member examples exceed the current invoice verifier's concurrency limit. No public listing has been verified through a complete collateral-backed cycle.
+- A reproducible browser test covering five wallets, retries and recovery after an interrupted payment.
+- A worked example connecting Fiber contributions to CKB collateral, with transaction references and a final balance reconciliation.
+- A bilingual pilot report documenting setup time, liquidity requirements, completion rates and failures on real devices.
 
 ## What stands between the PoC and production
 
@@ -61,11 +116,11 @@ Anyone can browse the terms without a wallet. To apply, connect a supported Test
 
 ## Three-month development roadmap
 
-The proposed work starts when sponsorship begins. Each month ends with a public progress report, a demo and a list of unresolved issues.
+Work began on 28 November 2026, before this funding request. As of 14 December, the first phase is in progress. The dates below are development targets. Each USD 500 milestone has a proposed acceptance test and a public demo. The sponsor and maintainer can review the evidence together before moving to the next milestone.
 
-### Month 1 — Make the public Testnet flow reliable
+### 28 November – 27 December 2026 — Make the public Testnet flow reliable
 
-**Funding requested · USD 500**
+**In progress · USD 500 requested**
 
 - Queue invoice verification with bounded concurrency. Cover circles of 5, 8, 10 and 20 members.
 - Prevent users from selecting terms the signing flow cannot execute. Show required collateral, available channel balance and incoming liquidity before commitment.
@@ -74,9 +129,9 @@ The proposed work starts when sponsorship begins. Each month ends with a public 
 
 **Acceptance criteria** — A five-person group can join and complete a clearly labelled Fiber-only Testnet cycle through the hosted Portal. All four group sizes pass invoice publication tests. A failed payment can be retried without double payment.
 
-### Month 2 — Complete the collateral-backed cycle
+### 28 December 2026 – 27 January 2027 — Complete the collateral-backed cycle
 
-**Funding requested · USD 500**
+**Planned · USD 500 requested**
 
 - Support separate organiser and recipient signatures, later rounds, sponsored fees and final collateral release.
 - Reconcile contract state with each round's invoices and payment evidence. Prevent automatic penalties when evidence conflicts.
@@ -84,27 +139,31 @@ The proposed work starts when sponsorship begins. Each month ends with a public 
 
 **Acceptance criteria** — Five participants complete five collateral-backed rounds through the hosted Portal with different organiser and recipient roles. Publish a redacted record of all 20 payments, L1 transaction hashes and final collateral balances.
 
-### Month 3 — Prepare a controlled pilot
+### 28 January – 27 February 2027 — Prepare a controlled pilot
 
-**Funding requested · USD 500**
+**Planned · USD 500 requested**
 
 - Improve key storage and recovery. Test device loss, browser resets and channel recovery with Testnet funds.
 - Add monitoring, request limits, deadline reconciliation, database restore checks and an incident response guide.
-- Run a small community pilot, document usability issues and prepare a threat model and an independent review checklist.
+- Recruit at least 10 independent Testnet participants for two five-person groups. Document usability issues and prepare a threat model and an independent review checklist.
 
-**Acceptance criteria** — Publish pilot results, a recovery drill, known risks and a release decision. Keep Mainnet disabled until independent security review, reliable fund recovery and operational readiness are demonstrated.
+**Acceptance criteria** — Target at least 8 of 10 participants completing setup without developer assistance. Report actual enrolment, median setup time, payment completion, failed attempts and recovery outcomes, including missed targets. Publish a recovery drill and a release decision. Keep Mainnet disabled until independent security review, reliable fund recovery and operational readiness are demonstrated.
 
-## Support FiberCircle
+## Developer and public accountability
 
-We are looking for **USD 500 per month for three months**, from one sponsor or several contributors. The funding would support part-time engineering, Testnet operations, device testing and public documentation.
+[@ntudatit](https://github.com/ntudatit) maintains FiberCircle inside CellRoute. The implementation spans TypeScript, Rust, browser wallet integration and deployment. Review the [shared wallet integration](https://github.com/ntudatit/cell-route/commit/5e6517a), [public router integration](https://github.com/ntudatit/cell-route/commit/2c353af) and [PostgreSQL deployment](https://github.com/ntudatit/cell-route/commit/8b43a7d).
+
+The maintainer will publish code changes, test instructions, redacted results, spending summaries and unresolved issues at each milestone. Pilot reporting will use aggregate data and exclude private keys, wallet recovery material and participant identities. The repository is public. A project-wide licence and a review of third-party licences are planned before distributing reusable components.
+
+## Funding request
+
+**USD 500 per month for three months · USD 1,500 total.** One sponsor can support the full pilot, or multiple contributors can share the monthly target. The budget covers part-time development and validation. Participant deposits and a professional security audit are outside its scope.
 
 | Proposed use | Per month | Three months |
 |---|---:|---:|
 | Engineering and integration | $400 | $1,200 |
-| Infrastructure, monitoring and testing | $60 | $180 |
+| Infrastructure, monitoring and device testing | $60 | $180 |
 | Documentation and community pilot | $40 | $120 |
 | **Total requested** | **$500** | **$1,500** |
 
-This budget targets a verifiable Testnet pilot. It excludes a professional security audit and participant deposits. A Mainnet launch requires a separate review and funding decision.
-
-**Interested in sponsoring a milestone or helping test the project?** [Open a sponsorship discussion on GitHub](https://github.com/ntudatit/cell-route/issues/new?title=FiberCircle%20sponsorship%20or%20pilot%20support) or contact [ntudat.it@gmail.com](mailto:ntudat.it@gmail.com). We also welcome CKB contract reviewers, Fiber routing specialists and JoyID mobile testers.
+**Sponsor a month or join the pilot.** [Open a GitHub issue](https://github.com/ntudatit/cell-route/issues/new?title=FiberCircle%20sponsorship%20or%20pilot%20support) or email [ntudat.it@gmail.com](mailto:ntudat.it@gmail.com) with the milestone you would like to support. We also welcome CKB contract reviewers, Fiber node operators and JoyID mobile testers.
