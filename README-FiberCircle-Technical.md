@@ -13,7 +13,7 @@ FiberCircle is a rotating savings and credit association (ROSCA) application. In
 
 | Review question | Evidence | Limits of the evidence |
 |---|---|---|
-| Can visitors find circles and inspect their terms? | The [Testnet directory](https://cellroute.vercel.app/fibercircle/circles) and [UI review in Vietnamese](FiberCircle-review-vi.md) document three examples with 5, 8 and 10 seats at two screen widths. | Viewing terms leaves contribution collection and fund recovery untested. The [sample circle](https://cellroute.vercel.app/fibercircle/sample) uses simulated data for UI exploration. |
+| Can visitors find circles and inspect their terms? | Reviewers checked three examples in the [Testnet directory](https://cellroute.vercel.app/fibercircle/circles) with 5, 8 and 10 seats at two screen widths. | Viewing terms leaves contribution collection and fund recovery untested. The [sample circle](https://cellroute.vercel.app/fibercircle/sample) uses simulated data for UI exploration. |
 | Can five wallets each receive a full payout in turn? | The [Chrome trial receipt](portal/fibercircle/deployments/browser-cycle.json) records five rounds, 20 unique payment hashes and 20 pairs of sender `Success` and recipient `Paid` results. | The harness used a local Coordinator, Neon, five Chrome profiles, Bracer and shortened rounds. It recorded `contractCollateral=false`. The trial did not exercise the full hosted Portal workflow. |
 | Has the contract run on a live network? | The [Pudge deployment record](portal/fibercircle/deployments/testnet.json) and [first-round receipt](portal/fibercircle/deployments/round-1.json) document 10 L1 transactions and four Fiber contributions. | Evidence is still needed for multiple collateral-backed rounds and final collateral release through the Portal. |
 | Where has multi-round logic been tested? | The [web transaction fixtures](portal/fibercircle/apps/web/test/circle-tx.test.ts) and [CKB-VM test](portal/fibercircle/contracts/tests/tests/browser.rs) simulate five rounds and vault release with a separate fee payer. | Fixtures leave real multi-wallet signing untested. A local npm rerun passed 34/34 tests across eight files. The VM results come from existing project records. |
@@ -164,7 +164,7 @@ See [integer arithmetic in shannons](portal/fibercircle/packages/rules/src/money
 <a id="risks"></a>
 ## 6. Priority issues and acceptance checks
 
-Priorities follow the [technical review in Vietnamese](FiberCircle-review-vi.md). P0 issues block a claim that the affected workflow is complete. P1 issues should be addressed before testing with independent participants.
+P0 issues block a claim that the affected workflow is complete. P1 issues should be addressed before testing with independent participants.
 
 | Priority | Issue and impact | Criteria for resolution |
 |---|---|---|
@@ -212,7 +212,7 @@ These proposals are open for discussion. They have not been added to the roadmap
 
 | Topic | References |
 |---|---|
-| Overview and usage | [Project report and budget](README-FiberCircle.md) · [Vietnamese review](FiberCircle-review-vi.md) · [Portal handbook, section 06 (Vietnamese)](docs/index.html#circle) · [Public directory API](https://cellroute-fibercircle.onrender.com/v1/public-circles) |
+| Overview and usage | [Project report and budget](README-FiberCircle.md) · [Public directory API](https://cellroute-fibercircle.onrender.com/v1/public-circles) |
 | Business rules | [Parameters, formulas, permissions and S/R/E/C use cases](portal/fibercircle/spec/SPEC.md) · [Rules tests](portal/fibercircle/packages/rules/test/rules.test.ts) · [Coordinator cycle tests](portal/fibercircle/apps/coordinator/test/cycle.test.ts) |
 | Setup and operations | [Subproject README](portal/fibercircle/README.md) · [Example configuration](portal/fibercircle/.env.example) · [Testnet operations and self-hosted hub option](portal/fibercircle/infra/testnet/OPERATIONS.md) · [Render](render.yaml) · [CI](.github/workflows/ci.yml) |
 | Contract | [Molecule schema](portal/fibercircle/contracts/circle/schema/circle.mol) · [State and operations](portal/fibercircle/contracts/circle/src/state.rs) · [VM tests](portal/fibercircle/contracts/tests/tests/vm.rs) · [Pudge deployment procedure](portal/fibercircle/contracts/deployment/TESTNET.md) |
