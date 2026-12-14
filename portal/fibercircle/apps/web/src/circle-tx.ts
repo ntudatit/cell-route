@@ -2,8 +2,8 @@ import { ccc } from "@ckb-ccc/core";
 import { owed } from "@fibercircle/rules";
 import type { Circle } from "./api";
 import { CKB, requestQuote } from "./model";
-
-export type Action = "create" | "join" | "start" | "commit" | "open" | "close";
+import type { Action } from "./adapter";
+export type { Action } from "./adapter";
 const unit = 100000000n;
 const reserve = 76n * unit; // capacity + code hash + hash type + 35-byte args
 const genesis =

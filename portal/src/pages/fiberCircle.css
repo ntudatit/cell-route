@@ -1,0 +1,121 @@
+:host {
+  display: block;
+  container-type: inline-size;
+  border: 1px solid #dbe5e3;
+  border-radius: 12px;
+  overflow: clip;
+  line-height: 1.45;
+}
+.shell {
+  display: block;
+  min-height: 0;
+}
+.sidebar,
+.desktop-crumb {
+  display: none;
+}
+.mobile-brand,
+.mobile-help {
+  display: inline-flex;
+}
+.brand > span:last-child > span {
+  color: var(--primary);
+}
+.main {
+  padding: 20px;
+}
+.topbar {
+  padding: 10px 20px;
+  min-height: 62px;
+}
+.circle-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 20px;
+  background: #fff;
+  border-bottom: 1px solid var(--subtle);
+}
+.circle-tools p {
+  font-size: 13px;
+}
+.mobile-nav {
+  display: flex;
+  position: static;
+  flex-wrap: wrap;
+  padding: 0;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+}
+.mobile-nav button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 0;
+  font-size: 13px;
+  background: transparent;
+  color: var(--muted);
+}
+.mobile-nav button:hover,
+.mobile-nav button.selected {
+  background: #e1f4ec;
+  color: #085f46;
+}
+.mobile-help {
+  margin-top: 16px;
+}
+@container (max-width: 760px) {
+  .main,
+  .topbar,
+  .circle-tools {
+    padding-inline: 12px;
+  }
+  .mobile-nav {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .mobile-nav button {
+    padding: 5px;
+    justify-content: center;
+  }
+  .topbar {
+    flex-wrap: wrap;
+  }
+}
+
+.circle-list {
+  max-width: none;
+}
+@container (min-width: 761px) {
+  .circle-list {
+    padding: 32px 39% 32px 28px;
+    background:
+      linear-gradient(90deg, white 60%, transparent 78%),
+      url("../../fibercircle/apps/web/public/market.webp") right 54% / 42% auto
+        no-repeat white;
+  }
+}
+@container (max-width: 390px) {
+  .top-actions {
+    gap: 4px;
+  }
+  .brand {
+    font-size: 17px;
+  }
+  .top-wallet {
+    width: 36px;
+  }
+  .circle-list .inline-actions {
+    flex-wrap: wrap;
+  }
+  .circle-list .button {
+    flex: 1 1 auto;
+  }
+}

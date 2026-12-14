@@ -11,7 +11,7 @@ Mục tiêu của bản mặc định là giúp người dùng kiểm tra trạn
 | `portal/src/auth`, `api`, `rust-service/src` | Dịch vụ Rust cung cấp xác thực, theo dõi giao dịch, indexer và đơn hàng. Activity Log chỉ bao gồm giao dịch dịch vụ đã ghi nhận. My Assets phụ thuộc đồng bộ indexer. Khi thiếu dữ liệu, kiểm tra trực tiếp bằng Explorer hoặc Live Cells. |
 | `portal/src/fiber-wasm`, `pages/fiberops`, `pages/checkout` | Giữ hóa đơn, định tuyến, kênh và đối soát. Node trình duyệt có danh tính riêng. Không suy ra trạng thái thanh toán chỉ từ việc tạo hóa đơn. Nhóm Fiber chỉ hiện khi mạng tương thích và mainnet đã được bật nếu cần. |
 | `contracts` | Giữ mã hợp đồng, manifest, bài thử CKB-VM và công cụ triển khai độc lập. Simple Lock cần manifest và chỉ có trong bản labs. |
-| `portal/fibercircle` | Dự án con có coordinator, quy tắc nhóm và ứng dụng riêng. Bản portal không build, proxy hay phục vụ ứng dụng này. Profile Docker tùy chọn và mã nguồn vẫn còn. |
+| `portal/fibercircle` | Ứng dụng Testnet trong mục Apps của portal. Trang `/fibercircle` dùng chung menu, thanh trên và router. Dùng ví CCC của portal. Coordinator xác thực chữ ký JoyID hoặc CKB secp256k1 và quản lý dữ liệu nhóm. Trang mẫu chỉ dùng dữ liệu mô phỏng. |
 | `scripts`, `docs/evidence` | Giữ công cụ xác minh và bằng chứng lịch sử. Dữ liệu phát lại trong kiểm thử chỉ chứng minh hành vi phần mềm với đầu vào đó. |
 
 ## Các quyết định sản phẩm

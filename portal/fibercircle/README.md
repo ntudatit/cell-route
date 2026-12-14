@@ -1,26 +1,30 @@
 # FiberCircle on CKB Testnet
 
-FiberCircle runs as a standalone app. The default CellRoute build does not serve it.
-The sample at `/fibercircle/sample` uses simulated balances and resets on reload.
+Open **Apps → FiberCircle** in the CellRoute Testnet portal. The portal renders
+the app at `/fibercircle` with the shared sidebar, header and browser history.
+Choose **Open sample circle** to inspect simulated data at `/fibercircle/sample`.
+FiberCircle uses the connected portal wallet for signatures and CKB transactions.
+The coordinator accepts JoyID and CKB secp256k1 signatures. A signed login
+message opens a separate coordinator session for the current wallet.
 
 ## Local setup
 
-Use Node 24 and npm 11 in `portal/fibercircle`. Run `npm ci` and then
-`npm run dev:web`. Open `/fibercircle/` on the Vite origin printed in the terminal.
-Keep this app and the portal on separate ports when running both.
+In `portal`, run `npm ci` and `npm run dev` with Node 24 and npm 11. The portal
+prepares the workspace dependencies and builds its rules before serving the app.
+Use the portal origin, normally `http://localhost:5173`. No second web server is needed.
 
-In a second terminal in the same directory, run `npm run start:coordinator`.
-Set `COORDINATOR_WEB_ORIGIN` to the web origin without a path.
-The development client defaults to `http://localhost:8081`.
-Check the coordinator's `/health` endpoint before testing live flows.
+For live features run `npm run circle:coordinator` from `portal` in another terminal.
+Set `COORDINATOR_WEB_ORIGIN` in `fibercircle/.env.coordinator` to the exact
+portal origin. The default development proxy forwards `/fibercircle-api` to
+`127.0.0.1:8081`. Check `/fibercircle-api/health` before connecting a wallet.
 
 ## Testnet configuration
 
-Use `portal/fibercircle/.env.local` or the web build environment. Rebuild after changes.
+Use `portal/.env.local` or the web build environment. Rebuild after changes.
 
 | Web variable | Value |
 | --- | --- |
-| VITE_COORDINATOR_URL | Public HTTPS origin of the coordinator. Production defaults to /fibercircle-api and requires a separately configured proxy if omitted. |
+| VITE_COORDINATOR_URL | Public HTTPS origin of the coordinator. Defaults to /fibercircle-api on the portal origin. Configure a reachable endpoint on static hosting. |
 | VITE_CKB_RPC_URL | Optional Pudge RPC override |
 | VITE_FIBER_HUB_MULTIADDR | Browser-reachable WS on loopback or WSS on HTTPS with a peer ID |
 | VITE_FIBER_HUB_PUBKEY | Compressed public key of the 0.10.1 Testnet hub |
@@ -32,15 +36,12 @@ Set the coordinator variables in `portal/fibercircle/.env.coordinator` from [.en
 Use the same code hash for `CKB_CIRCLE_CODE_HASH`. Point `FIBER_INVOICE_RPC_URL` at a private
 parse-only endpoint. [Invoice parser](infra/testnet/parse-invoice.mjs) listens on 127.0.0.1:8230.
 Set `FIBER_RPC_PORT` to the private hub RPC port when starting the parser. Keep keys and invoice
-preimages out of the coordinator. JoyID and the browser node use independent sessions from the
-portal wallet. Never enter production credentials.
+preimages out of the coordinator. The browser Fiber node has its own payment identity. Never enter production credentials.
 
 The optional Docker Compose profile `fibercircle` starts a coordinator on the
 internal network. Configure `PUBLIC_ORIGIN`, `CIRCLE_CODE_HASH` and
-`CIRCLE_INVOICE_PARSER_URL`. Provide a reachable coordinator endpoint for the
-separately deployed web app. The portal supplies no coordinator proxy.
-Set `VITE_PORTAL_URL` to the portal URL if you want a return link.
-
+`CIRCLE_INVOICE_PARSER_URL`. Nginx proxies the coordinator through `/fibercircle-api/`.
+Only `/fibercircle-runtime.html` uses cross-origin isolation for the payment node.
 For a rehearsal, build with `VITE_CIRCLE_SAMPLE_ONLY=true`. The sample prevents sign-in,
 ignores saved sessions and opens the example even for deep links. To enable a live deployment,
 set the public endpoints and verified deployment settings, omit the sample-only override and rebuild.

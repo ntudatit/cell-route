@@ -1,21 +1,8 @@
 import { ccc } from "@ckb-ccc/core";
 import { JoyId } from "@ckb-ccc/joy-id";
-import type { Signature, Circle } from "./api";
-import { prepareCircle, type Action } from "./circle-tx";
-
-export interface Draft {
-  id: string;
-  debit: string;
-  fee: string;
-  submit: (sent: (hash: string) => void) => Promise<void>;
-}
-
-export interface WalletAdapter {
-  prepare?: (circle: Circle, action: Action) => Promise<Draft>;
-  connect(): Promise<string>;
-  sign(address: string, message: string): Promise<Signature>;
-  disconnect(): Promise<void>;
-}
+import { prepareCircle } from "./circle-tx";
+import type { WalletAdapter } from "./adapter";
+export type { Draft, WalletAdapter } from "./adapter";
 
 export function joyWallet(): WalletAdapter {
   let connection: JoyId.CkbSigner | undefined;
@@ -36,7 +23,7 @@ export function joyWallet(): WalletAdapter {
       connection = new JoyId.CkbSigner(
         clientOwner.value,
         "FiberCircle",
-        location.origin + import.meta.env.BASE_URL + "brand.png",
+        new URL("../public/brand.png", import.meta.url).href,
       );
     }
     return connection;

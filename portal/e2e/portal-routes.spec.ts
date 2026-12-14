@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 test("retired routes return to the public portal", async ({ page }) => {
-  for (const path of ["/fibercircle/", "/fiber-ai", "/fiber-lab", "/playground", "/simple-lock"]) {
+  for (const path of ["/fiber-ai", "/fiber-lab", "/playground", "/simple-lock"]) {
     await page.goto(path);
     await expect(page).toHaveURL("/");
     await expect(page.locator('a[href="' + path + '"]')).toHaveCount(0);

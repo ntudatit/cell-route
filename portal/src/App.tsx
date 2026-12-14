@@ -32,6 +32,9 @@ import { ProjectLoading } from "./components/ProjectLoading";
 import { FiberRuntimeProvider } from "./fiber-wasm/FiberRuntimeContext";
 import { PlatformOverviewPage } from "./pages/PlatformOverviewPage";
 
+const FiberCirclePage = import.meta.env.VITE_CIRCLE_ENABLED
+  ? lazy(() => import("./pages/FiberCirclePage").then(m => ({ default: m.FiberCirclePage })))
+  : null;
 const BrowserFiberNodePage = lazy(() => import("./pages/fiberops/BrowserFiberNodePage").then(m => ({ default: m.BrowserFiberNodePage })));
 const FiberOpsOverviewPage = lazy(() => import("./pages/fiberops/FiberOpsOverviewPage").then(m => ({ default: m.FiberOpsOverviewPage })));
 const FiberMerchantPage = lazy(() => import("./pages/features/FiberMerchantPage").then(m => ({ default: m.FiberMerchantPage })));
@@ -56,6 +59,7 @@ export default function App() {
     <><ProjectLoading /><Suspense fallback={<div className="route-loading" role="status">Loading CellRoute…</div>}><Routes>
       <Route path="/" element={<PlatformOverviewPage />} />
       <Route path="/platform" element={<PlatformOverviewPage />} />
+      {FiberCirclePage && <Route path="/fibercircle/*" element={<FiberCirclePage />} />}
       <Route path="/checkout" element={<FiberFeature><FiberCheckoutPage /></FiberFeature>} />
       <Route path="/merchant" element={<FiberFeature><FiberMerchantPage /></FiberFeature>} />
       <Route path="/dashboard" element={<Protected><Dashboard /></Protected>} />

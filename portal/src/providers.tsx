@@ -1,3 +1,4 @@
+import { CircleSession, useCircleSessionSlot } from "./hooks/useCircleAccount";
 import { setLogNetwork } from "./dev-console/features";
 import { clientNetwork } from "./utils/network";
 import { configuredNetwork, createClient } from "./utils/network";
@@ -39,5 +40,6 @@ export function CccProvider({ children }: { children: ReactNode }) {
 function NetworkScope({ children }: { children: ReactNode }) {
  const { client } = ccc.useCcc();
  setLogNetwork(clientNetwork(client));
- return <Fragment key={client.url}>{children}</Fragment>;
+ const circleSession = useCircleSessionSlot();
+ return <Fragment key={client.url}><CircleSession.Provider value={circleSession}>{children}</CircleSession.Provider></Fragment>;
 }

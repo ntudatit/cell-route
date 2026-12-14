@@ -1,4 +1,5 @@
 export const FEATURES: Record<string, string> = {
+ ...(import.meta.env.VITE_CIRCLE_ENABLED ? { "/fibercircle": "FiberCircle" } : {}),
  '/': 'Home', '/platform': 'Platform Overview', '/checkout': 'Checkout', '/merchant': 'Merchant Console',
  '/dashboard': 'Dashboard', '/wallet': 'Wallet', '/cells': 'Live Cells', '/transfer-ckb': 'Transfer CKB',
  '/ickb': 'iCKB Inspector', '/rgbpp': 'RGB++ Inspector', '/ssri': 'SSRI Inspector', ...(import.meta.env.MODE === 'labs' ? { '/simple-lock': 'Simple Lock Lab' } : {}), '/store-data': 'Store Data', '/fungible-token': 'Fungible Token',
@@ -23,7 +24,7 @@ export function currentScope(): LogScope {
 }
 export function scopeFor(path: string, hash: string, chain: string): LogScope {
  const aliases: Record<string, string> = { '/transactions': '/activity-log', '/merchant': '/fiber-merchant' };
- path = aliases[path] ?? path;
+ path = path.startsWith("/fibercircle/") ? "/fibercircle" : aliases[path] ?? path;
  const feature = FEATURES[path + hash] ? path + hash : FEATURES[path] ? path : '/';
  if (feature === '/rgbpp') chain = overrides.get(feature) ?? 'testnet'; // Bitcoin Testnet3 + CKB Testnet profile.
  chain = overrides.get(feature) ?? chain;

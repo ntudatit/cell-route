@@ -77,6 +77,11 @@ services:
       context: ./portal
       args:
         VITE_API_URL: /api
+        VITE_FIBER_HUB_MULTIADDR: ${CIRCLE_HUB_MULTIADDR:-}
+        VITE_FIBER_HUB_PUBKEY: ${CIRCLE_HUB_PUBKEY:-}
+        VITE_CKB_CIRCLE_CODE_HASH: ${CIRCLE_CODE_HASH:-}
+        VITE_CIRCLE_TX_HASH: ${CIRCLE_TX_HASH:-}
+        VITE_CIRCLE_OUTPUT_INDEX: ${CIRCLE_OUTPUT_INDEX:-}
         VITE_CKB_NETWORK: ${CKB_NETWORK:-testnet}
         VITE_FIBER_NETWORK: ${CKB_NETWORK:-testnet}
         VITE_FIBER_CONFIG_PATH: ${FIBER_CONFIG_PATH:-/fiber-config/testnet.yml}

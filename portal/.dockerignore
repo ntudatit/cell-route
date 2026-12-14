@@ -9,4 +9,6 @@ test-results
 **/dist
 **/.env*
 dist-labs
-fibercircle
+fibercircle/data
+fibercircle/contracts/target
+fibercircle/deployments

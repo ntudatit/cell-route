@@ -23,6 +23,7 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -65,7 +66,12 @@ import {
 import { routingFeeCap, type Connection, type Payments } from "./payment";
 import { makeSample, sampleHistory, sampleMe } from "./sample";
 import { PudgeReceipt } from "./pudge-receipt";
-import type { WalletAdapter } from "./wallet";
+import type { WalletAdapter, PortalAccount } from "./adapter";
+import {
+  acceptSession,
+  matchesAccount,
+  validateChallenge,
+} from "./portal-session";
 
 type Modal =
   | "wallet"
@@ -109,6 +115,11 @@ function loadSession(): Session | null {
 }
 
 function errorCopy(error: unknown, t: Copy): string {
+  if (
+    error instanceof Error &&
+    error.message === "Invalid FiberCircle challenge"
+  )
+    return t.unavailable;
   if (error instanceof ApiError) {
     if (error.status === 401) return t.accountError;
     if (error.status === 403) return t.access;
@@ -185,24 +196,76 @@ function ModalFrame({
   );
 }
 
-type Props = { api: CoordinatorApi; wallet: WalletAdapter; payments: Payments };
+type Props = {
+  api: CoordinatorApi;
+  wallet: WalletAdapter;
+  payments: Payments;
+  portal?: {
+    path: string;
+    navigateTo: (path: string) => void;
+    account: PortalAccount;
+  };
+};
 const CircleActions = lazy(() => import("./circle-actions"));
 
-export function App({ api, wallet, payments }: Props) {
+export function App({ api, wallet, payments, portal }: Props) {
   const [locale, setLocale] = useState<Locale>(() =>
     localStorage.getItem("fibercircle-locale") === "vi" ? "vi" : "en",
   );
-  const t = copy[locale];
+  const account = portal?.account;
+  const vi = locale === "vi";
+  const t = useMemo(
+    () =>
+      account
+        ? {
+            ...copy[locale],
+            connect: !account.address
+              ? vi
+                ? "Kết nối ví CellRoute"
+                : "Connect portal wallet"
+              : !account.supported
+                ? vi
+                  ? "Đổi ví"
+                  : "Switch wallet"
+                : vi
+                  ? "Đăng nhập FiberCircle"
+                  : "Sign in to FiberCircle",
+            connectTitle: vi ? "Ví CellRoute" : "Portal wallet",
+            connectDescription: !account.address
+              ? vi
+                ? "Kết nối ví trên CellRoute để tham gia dây hụi."
+                : "Connect your CellRoute wallet to join a circle."
+              : !account.supported
+                ? vi
+                  ? "Hãy chọn ví JoyID hoặc CKB secp256k1 trên Testnet."
+                  : "Select a JoyID or CKB secp256k1 wallet on Testnet."
+                : vi
+                  ? "Ký thông điệp đăng nhập bằng ví đang kết nối. Không gửi giao dịch."
+                  : "Sign a login message with your connected wallet. No transaction will be sent.",
+            accountError: vi
+              ? "Đăng nhập lại bằng ví CellRoute."
+              : "Sign in again with your portal wallet.",
+            confirmDescription: vi
+              ? "Kiểm tra thông điệp trước khi ký bằng ví CellRoute."
+              : "Review the message before signing with your portal wallet.",
+            signOut: vi ? "Đăng xuất FiberCircle" : "Sign out of FiberCircle",
+          }
+        : copy[locale],
+    [account, locale, vi],
+  );
   const [path, setPath] = useState(() =>
     sampleOnly ? "/sample" : localPath(),
   );
-  const route = currentPath(path);
+  const route = currentPath(sampleOnly ? "/sample" : (portal?.path ?? path));
   const circleId = route.kind === "circle" ? route.id : null;
   const inviteToken = route.kind === "join" ? route.id : null;
   const [view, setView] = useState<View>("overview");
-  const [session, setSession] = useState(() =>
-    sampleOnly ? null : loadSession(),
-  );
+  const [session, setSession] = useState(() => {
+    if (sampleOnly) return null;
+    if (!account) return loadSession();
+    const saved = account.session.current;
+    return matchesAccount(account, saved) ? saved : null;
+  });
   const [challenge, setChallenge] = useState<
     | (Awaited<ReturnType<CoordinatorApi["challenge"]>> & { address: string })
     | null
@@ -270,7 +333,11 @@ export function App({ api, wallet, payments }: Props) {
       show("wallet");
       return;
     }
-    if (target !== localPath()) history.pushState(null, "", basePath + target);
+    if (portal) {
+      if (target !== portal.path) portal.navigateTo(target);
+    } else if (target !== localPath()) {
+      history.pushState(null, "", basePath + target);
+    }
     setView("overview");
     setPath(target);
     setReadError("");
@@ -279,6 +346,30 @@ export function App({ api, wallet, payments }: Props) {
   }
 
   useEffect(() => {
+    if (!session || !account) return;
+    const timer = window.setTimeout(
+      () => {
+        if (account.session.current === session) account.session.current = null;
+        payments.disconnect();
+        setSession(null);
+        setConnection(null);
+        setCircle(null);
+        setModal(null);
+      },
+      Math.max(0, session.expiresAt * 1000 - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [session, account, payments]);
+  const embedded = Boolean(portal);
+  useEffect(() => {
+    if (!portal?.path) return;
+    setView("overview");
+    setModal(null);
+    setFeedback(null);
+    setReadError("");
+  }, [portal?.path]);
+  useEffect(() => {
+    if (embedded) return;
     function back() {
       setPath(sampleOnly ? "/sample" : localPath());
       setView("overview");
@@ -287,11 +378,11 @@ export function App({ api, wallet, payments }: Props) {
     }
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
-  }, []);
+  }, [embedded]);
   useEffect(() => {
-    document.documentElement.lang = locale;
+    if (!embedded) document.documentElement.lang = locale;
     localStorage.setItem("fibercircle-locale", locale);
-  }, [locale]);
+  }, [locale, embedded]);
   useEffect(() => {
     void makeSample().then(setSample);
   }, []);
@@ -529,9 +620,22 @@ export function App({ api, wallet, payments }: Props) {
   ]);
 
   function show(kind: Modal) {
+    if (kind === "wallet" && account && !sampleOnly && !account.supported) {
+      setModal(null);
+      account.open();
+      return;
+    }
     setFeedback(null);
     setModal(kind);
     if (kind === "draw") setCheckedDraw(null);
+    if (
+      kind === "wallet" &&
+      account &&
+      !sampleOnly &&
+      !session &&
+      (!challenge || challenge.expiresAt <= unix())
+    )
+      signIn();
   }
 
   function operate(action: () => Promise<void>) {
@@ -574,14 +678,21 @@ export function App({ api, wallet, payments }: Props) {
       if (!challenge || challenge.expiresAt <= unix()) {
         const address = await wallet.connect();
         if (!address.startsWith("ckt1")) throw new Error("Testnet required");
-        setChallenge({ ...(await api.challenge(address)), address });
+        const data = await api.challenge(address);
+        if (account) {
+          await account.assertCurrent();
+          validateChallenge(data, address);
+        }
+        setChallenge({ ...data, address });
         return;
       }
+      if (account) validateChallenge(challenge, account.address);
       const proof = await wallet.sign(challenge.address, challenge.message);
-      const next = await api.authenticate(challenge.challengeId, proof);
-      sessionStorage.setItem(sessionKey, JSON.stringify(next));
-      setSession(next);
       setChallenge(null);
+      const next = await api.authenticate(challenge.challengeId, proof);
+      if (account) await acceptSession(account, next);
+      else sessionStorage.setItem(sessionKey, JSON.stringify(next));
+      setSession(next);
       setModal(null);
       if (route.kind === "home" || route.kind === "sample")
         navigate("/circles");
@@ -595,9 +706,9 @@ export function App({ api, wallet, payments }: Props) {
     setSession(null);
     setChallenge(null);
     setModal(null);
-    sessionStorage.removeItem(sessionKey);
+    if (!account) sessionStorage.removeItem(sessionKey);
     void wallet.disconnect().catch(() => undefined);
-    navigate("/");
+    navigate(account ? "/circles" : "/");
   }
 
   function invite() {
@@ -1199,6 +1310,24 @@ export function App({ api, wallet, payments }: Props) {
     );
   }
 
+  const mobileNav = (
+    <nav className="mobile-nav" aria-label={t.yourCircle}>
+      {nav.map(({ key, icon: Icon }) => (
+        <button
+          key={key}
+          className={view === key && shown ? "selected" : ""}
+          aria-current={view === key && shown ? "page" : undefined}
+          onClick={() => {
+            if (!shown) navigate("/sample");
+            setView(key);
+          }}
+        >
+          <Icon size={21} />
+          {t[key]}
+        </button>
+      ))}
+    </nav>
+  );
   const historyItems = preview ? sampleHistory : events;
   const reminders = historyItems.filter(
     (item) =>
@@ -1223,68 +1352,70 @@ export function App({ api, wallet, payments }: Props) {
   const savedMembership = membership?.id === circleId ? membership : null;
 
   return (
-    <div className="shell">
-      <aside className="sidebar">
-        <button
-          className="brand-button"
-          onClick={() => navigate(session ? "/circles" : "/")}
-        >
-          <Brand />
-        </button>
-        <div className="sidebar-body">
-          <span className="sidebar-label">{t.yourCircle}</span>
+    <div className="shell" lang={locale}>
+      {!portal && (
+        <aside className="sidebar">
           <button
-            className="circle-switch"
-            onClick={() => navigate("/circles")}
+            className="brand-button"
+            onClick={() => navigate(session ? "/circles" : "/")}
           >
-            <span className="circle-switch-icon">
-              <UsersRound size={19} />
-            </span>
-            <span>
-              <strong>
-                {shown ? circleName(shown, preview, t) : t.myCircles}
-              </strong>
-              <small>{preview ? t.sample : t.testnet}</small>
-            </span>
-            <ChevronDown size={16} />
+            <Brand />
           </button>
-          <nav aria-label={t.yourCircle} className="nav-items">
-            {nav.map(({ key, icon: Icon }) => (
-              <button
-                key={key}
-                className={view === key && shown ? "selected" : ""}
-                aria-current={view === key && shown ? "page" : undefined}
-                onClick={() => {
-                  if (!shown) navigate("/sample");
-                  setView(key);
-                }}
-              >
-                <Icon size={20} />
-                {t[key]}
-              </button>
-            ))}
-          </nav>
-        </div>
-        <div className="sidebar-bottom">
-          <button className="side-help" onClick={() => show("help")}>
-            <CircleHelp size={20} />
-            {t.help}
-          </button>
-          <div className="side-profile">
-            <span className="profile-avatar">{preview ? "LL" : "FC"}</span>
-            <div>
-              <strong>
-                {session
-                  ? shortAddress(session.wallet.address)
-                  : preview
-                    ? "Lê Thu Linh"
-                    : "FiberCircle"}
-              </strong>
-              <small>{session ? t.testnet : t.samplePosition}</small>
+          <div className="sidebar-body">
+            <span className="sidebar-label">{t.yourCircle}</span>
+            <button
+              className="circle-switch"
+              onClick={() => navigate("/circles")}
+            >
+              <span className="circle-switch-icon">
+                <UsersRound size={19} />
+              </span>
+              <span>
+                <strong>
+                  {shown ? circleName(shown, preview, t) : t.myCircles}
+                </strong>
+                <small>{preview ? t.sample : t.testnet}</small>
+              </span>
+              <ChevronDown size={16} />
+            </button>
+            <nav aria-label={t.yourCircle} className="nav-items">
+              {nav.map(({ key, icon: Icon }) => (
+                <button
+                  key={key}
+                  className={view === key && shown ? "selected" : ""}
+                  aria-current={view === key && shown ? "page" : undefined}
+                  onClick={() => {
+                    if (!shown) navigate("/sample");
+                    setView(key);
+                  }}
+                >
+                  <Icon size={20} />
+                  {t[key]}
+                </button>
+              ))}
+            </nav>
+          </div>
+          <div className="sidebar-bottom">
+            <button className="side-help" onClick={() => show("help")}>
+              <CircleHelp size={20} />
+              {t.help}
+            </button>
+            <div className="side-profile">
+              <span className="profile-avatar">{preview ? "LL" : "FC"}</span>
+              <div>
+                <strong>
+                  {session
+                    ? shortAddress(session.wallet.address)
+                    : preview
+                      ? "Lê Thu Linh"
+                      : "FiberCircle"}
+                </strong>
+                <small>{session ? t.testnet : t.samplePosition}</small>
+              </div>
             </div>
           </div>
-        </div>
-      </aside>
+        </aside>
+      )}
       <div className="workspace">
         <header className="topbar">
           <div className="desktop-crumb">
@@ -1327,26 +1458,51 @@ export function App({ api, wallet, payments }: Props) {
               <Bell size={20} />
               {reminders.length > 0 && <i />}
             </button>
-            <button
-              className="button top-wallet"
-              onClick={() => show("wallet")}
-              aria-label={
-                sampleOnly ? t.sample : session ? t.connectTitle : t.connect
-              }
-            >
-              <WalletIcon size={17} />
-              <span>
-                {sampleOnly
-                  ? t.sample
-                  : session
-                    ? shortAddress(session.wallet.address)
-                    : t.connect}
-              </span>
-            </button>
+            {(!account || session) && (
+              <button
+                className="button top-wallet"
+                onClick={() => show("wallet")}
+                aria-label={
+                  sampleOnly ? t.sample : session ? t.connectTitle : t.connect
+                }
+              >
+                <WalletIcon size={17} />
+                <span>
+                  {sampleOnly
+                    ? t.sample
+                    : session
+                      ? shortAddress(session.wallet.address)
+                      : t.connect}
+                </span>
+              </button>
+            )}
           </div>
         </header>
+        {portal && (
+          <div className="circle-tools">
+            {route.kind !== "circles" && (
+              <button
+                className="text-button"
+                onClick={() => navigate("/circles")}
+              >
+                ← {t.myCircles}
+              </button>
+            )}
+            {shown && mobileNav}
+            <p>
+              {preview
+                ? locale === "vi"
+                  ? "Dữ liệu mẫu · Không dùng tiền thật."
+                  : "Sample data · Simulated payments."
+                : !portal.account.supported
+                  ? t.connectDescription
+                  : (vi ? "Ví CellRoute · " : "Portal wallet · ") +
+                    shortAddress(portal.account.address)}
+            </p>
+          </div>
+        )}
         <main className="main" id="main">
-          {import.meta.env.VITE_PORTAL_URL && (
+          {!portal && import.meta.env.VITE_PORTAL_URL && (
             <a
               href={import.meta.env.VITE_PORTAL_URL}
               className="text-button"
@@ -1511,8 +1667,16 @@ export function App({ api, wallet, payments }: Props) {
             />
           )}
           {!shown && (route.kind === "circles" || route.kind === "home") && (
-            <section className="card chooser">
-              <h2>{t.myCircles}</h2>
+            <section className="card chooser circle-list">
+              {portal && !known.length ? (
+                <h2>
+                  {locale === "vi"
+                    ? "Góp hụi theo kỳ trên CKB Testnet"
+                    : "Save together on CKB Testnet"}
+                </h2>
+              ) : (
+                !portal && <h2>{t.myCircles}</h2>
+              )}
               {known.length > 0 ? (
                 <ul className="saved-list">
                   {known.map((entry) => (
@@ -1679,22 +1843,7 @@ export function App({ api, wallet, payments }: Props) {
             {t.help}
           </button>
         </main>
-        <nav className="mobile-nav" aria-label={t.yourCircle}>
-          {nav.map(({ key, icon: Icon }) => (
-            <button
-              key={key}
-              className={view === key && shown ? "selected" : ""}
-              aria-current={view === key && shown ? "page" : undefined}
-              onClick={() => {
-                if (!shown) navigate("/sample");
-                setView(key);
-              }}
-            >
-              <Icon size={21} />
-              {t[key]}
-            </button>
-          ))}
-        </nav>
+        {!portal && mobileNav}
       </div>
       {modal && (
         <ModalFrame
@@ -1742,6 +1891,17 @@ export function App({ api, wallet, payments }: Props) {
                   <p>
                     {challenge ? t.confirmDescription : t.connectDescription}
                   </p>
+                  {account && challenge && (
+                    <pre
+                      style={{
+                        whiteSpace: "pre-wrap",
+                        overflowWrap: "anywhere",
+                        fontSize: 12,
+                      }}
+                    >
+                      {challenge.message}
+                    </pre>
+                  )}
                   <button
                     className="button primary full"
                     onClick={signIn}
@@ -1951,6 +2111,7 @@ export function App({ api, wallet, payments }: Props) {
           )}
           {modal === "payment" && (
             <PaymentSetup
+              locale={locale}
               t={t}
               asset={asset}
               connection={connection}
@@ -2134,6 +2295,7 @@ function CreateForm({
 }
 
 function PaymentSetup({
+  locale,
   t,
   asset,
   connection,
@@ -2146,6 +2308,7 @@ function PaymentSetup({
   signIn,
   session,
 }: {
+  locale: Locale;
   t: Copy;
   asset: string;
   connection: Connection | null;
@@ -2190,23 +2353,11 @@ function PaymentSetup({
               <dl className="key-values">
                 <div>
                   <dt>{t.localBalance}</dt>
-                  <dd>
-                    {totalText(
-                      connection.local,
-                      asset,
-                      document.documentElement.lang || "en",
-                    )}
-                  </dd>
+                  <dd>{totalText(connection.local, asset, locale)}</dd>
                 </div>
                 <div>
                   <dt>{t.remoteBalance}</dt>
-                  <dd>
-                    {totalText(
-                      connection.remote,
-                      asset,
-                      document.documentElement.lang || "en",
-                    )}
-                  </dd>
+                  <dd>{totalText(connection.remote, asset, locale)}</dd>
                 </div>
               </dl>
             )}

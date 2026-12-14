@@ -3,11 +3,11 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { FEATURES } from '../dev-console/features';
 import { isFiberRoute } from '../utils/routes';
 import { PortalLink as Link } from '../components/PortalLink';
-import { Wallet, ShieldCheck, ArrowRight, Coins, Database, Boxes, Activity, Search, Star, PenLine } from 'lucide-react';
+import { UsersRound, Wallet, ShieldCheck, ArrowRight, Coins, Database, Boxes, Activity, Search, Star, PenLine } from 'lucide-react';
 import { useFeatureCcc, useFeatureSigner } from '../dev-console/hooks';
 import { clientNetwork } from '../utils/network';
 import { AppLayout } from '../components/layout/AppLayout';
-const services = [
+const coreServices = [
  {title:'Wallet',to:'/wallet',icon:Wallet,color:'#0078d4',type:'Account'},
  {title:'Transfer CKB',to:'/transfer-ckb',icon:ArrowRight,color:'#0078d4',type:'Settlement'},
  {title:'Live Cells',to:'/cells',icon:Database,color:'#00a4a6',type:'Storage'},
@@ -18,8 +18,12 @@ const services = [
  {title:'Activity Log',to:'/activity-log',icon:Activity,color:'#e26d30',type:'Tracked by API'},
  {title:'Explorer',to:'/explorer',icon:Search,color:'#0078d4',type:'Tools'},
 ];
+const testnetServices = [...coreServices, {
+ title: 'FiberCircle', to: '/fibercircle', icon: UsersRound, color: '#126a51', type: 'Rotating savings · Testnet',
+}];
 export function PlatformOverviewPage() {
  const {client,open}=useFeatureCcc(); const signer=useFeatureSigner(); const network=clientNetwork(client);
+ const services = import.meta.env.VITE_CIRCLE_ENABLED && network === "testnet" ? testnetServices : coreServices;
  const [params]=useSearchParams(); const navigate=useNavigate(); const prompted=useRef(false);
  useEffect(()=>{
   if(params.get('connect')!=='1') {prompted.current=false;return;}
@@ -27,7 +31,7 @@ export function PlatformOverviewPage() {
   else if(!prompted.current){prompted.current=true;void open();}
  },[params,signer,open,navigate]);
  const [tab,setTab]=useState('all');
- const [favorites,setFavorites]=useState<string[]>(()=>{try {const saved=JSON.parse(localStorage.getItem('cellroute.favorite-services')??'null');return Array.isArray(saved)?saved.filter((v:unknown)=>typeof v==='string'&&services.some(s=>s.to===v)):['/wallet','/cells'];}catch{return ['/wallet','/cells'];}});
+ const [favorites,setFavorites]=useState<string[]>(()=>{try {const saved=JSON.parse(localStorage.getItem('cellroute.favorite-services')??'null');return Array.isArray(saved)?saved.filter((v:unknown)=>typeof v==='string'&&testnetServices.some(s=>s.to===v)):['/wallet','/cells'];}catch{return ['/wallet','/cells'];}});
  useEffect(()=>{try{localStorage.setItem('cellroute.favorite-services',JSON.stringify(favorites));}catch{/* Favorites still work for this session when storage is unavailable. */}},[favorites]);
  const rows=services.filter(s=>tab==='all'||favorites.includes(s.to));
  return <AppLayout><div className="azure-home">

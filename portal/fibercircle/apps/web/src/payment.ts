@@ -135,7 +135,8 @@ export function browserPayments(): Payments {
       }
       openChannel(channelId!);
       const target = new URL(
-        import.meta.env.BASE_URL + "fiber-runtime.html",
+        import.meta.env.VITE_CIRCLE_RUNTIME_PATH ||
+          import.meta.env.BASE_URL + "fiber-runtime.html",
         location.origin,
       );
       target.hash = new URLSearchParams({

@@ -4,7 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "node scripts/prepare-circle.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/prepare-circle.mjs",
+    "prebuild:labs": "node scripts/prepare-circle.mjs",
+    "circle:coordinator": "npm --prefix fibercircle run start:coordinator",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "verify:isolation": "node scripts/verify-isolation.mjs",

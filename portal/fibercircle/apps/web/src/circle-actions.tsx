@@ -5,7 +5,7 @@ import {
   type Session,
   type CoordinatorApi,
 } from "./api";
-import type { WalletAdapter, Draft } from "./wallet";
+import type { WalletAdapter, Draft } from "./adapter";
 import { nextAction } from "./circle-tx";
 import { CKB, totalText } from "./model";
 

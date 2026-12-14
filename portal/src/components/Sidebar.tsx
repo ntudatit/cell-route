@@ -1,6 +1,7 @@
 import { useFeatureSigner } from '../dev-console/hooks';
 import {
   Activity,
+  UsersRound,
   Boxes,
   ArrowLeftRight,
   Coins,
@@ -130,6 +131,9 @@ export function Sidebar({ network, tip, connected = false }: { network: string; 
 
       <div className="sidebar-scroll">
         <NavGroup label="CKB Portal" items={overview} />
+        {import.meta.env.VITE_CIRCLE_ENABLED && network === "testnet" && (
+          <NavGroup label="Apps" items={[{ to: "/fibercircle", label: "FiberCircle", icon: UsersRound }]} />
+        )}
         <NavGroup label="Wallet & assets" items={settlement} locked={!signer && !fiberRoute} />
         <NavGroup label="Tools" items={tools.filter(item => network === "testnet" || item.to !== "/faucet")} />
         {fiberAvailable(network) && <NavGroup label="Fiber payments" items={[...commerce, ...fiberOps]} />}
