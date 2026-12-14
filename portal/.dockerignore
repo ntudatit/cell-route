@@ -11,4 +11,6 @@ test-results
 dist-labs
 fibercircle/data
 fibercircle/contracts/target
-fibercircle/deployments
+fibercircle/deployments/*
+!fibercircle/deployments/testnet.json
+!fibercircle/deployments/round-1.json
