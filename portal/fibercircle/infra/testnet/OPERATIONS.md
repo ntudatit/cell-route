@@ -1,8 +1,10 @@
 # FiberCircle • Pudge Testnet
 
-## Render và router công khai
+## Render Free, Neon PostgreSQL và router công khai
 
-1. [Triển khai Blueprint trên Render](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Fntudatit%2Fcell-route) từ nhánh `main`. Kiểm tra chi phí trước khi xác nhận. Blueprint dùng một dịch vụ Starter ở Singapore, ổ đĩa 1 GB tại `/data` cho SQLite và tắt tự động triển khai. Giữ một instance, sao lưu dữ liệu trước khi nâng cấp và triển khai thủ công sau khi CI thành công.
+[Render Free](https://render.com/docs/free) ngủ sau 15 phút không có truy cập. Trong thời gian đó bộ lập lịch dừng, thời hạn trên mạng vẫn tiếp tục. Chỉ dùng cho thử nghiệm. Khi dịch vụ thức dậy, đợi /health trả JSON rồi chạy bước kiểm tra. Dữ liệu được lưu trên Neon. Theo dõi giới hạn miễn phí của cả hai dịch vụ. Dùng SQLite cho local khi không đặt DATABASE_URL.
+
+1. [Triển khai Blueprint trên Render](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Fntudatit%2Fcell-route) từ nhánh `main`. Chọn Free ở Ohio và đặt `DATABASE_URL` trong phần biến bí mật của Render bằng URL PostgreSQL pooled của Neon có TLS. Dùng database dành cho Testnet và tài khoản có quyền tạo schema `fibercircle`. Không đưa URL vào Vercel, Git hoặc biến có tiền tố `VITE_`. Blueprint dùng một instance, không gắn ổ đĩa, không tự triển khai khi push. Nếu Render yêu cầu thanh toán, dừng trước khi xác nhận.
 2. Giữ `COORDINATOR_WEB_ORIGIN=https://cellroute.vercel.app` hoặc đổi sang origin HTTPS của portal. Docker image có sẵn trình xác minh chữ ký invoice từ Fiber. Không cần cấu hình RPC của fnn hay khóa ví trên Render.
 3. Sau khi dịch vụ sẵn sàng, từ `portal/fibercircle` thay hostname bằng tên do Render cấp rồi chạy với Node 24.
 

@@ -7,7 +7,7 @@ import {
   requireApi,
 } from "./model.js";
 
-interface Challenge extends Wallet {
+export interface Challenge extends Wallet {
   message: string;
   expiresAt: number;
 }
@@ -147,18 +147,8 @@ export class Store {
       }
       // Materialize only public terms, never membership records, invite tokens or proofs.
       if (next.listed) {
-        const { id, name, asset, period, organiser, state, applicants } = next;
-        const summary = {
-          id,
-          name,
-          asset,
-          period,
-          organiser: { address: organiser.address },
-          params: state.params,
-          status: state.status,
-          approved: applicants.filter((item) => item.decision === "approved")
-            .length,
-        };
+        const id = next.id;
+        const summary = listingSummary(next);
         this.#db
           .prepare(
             "INSERT INTO directory(circle,summary) VALUES (?,?) ON CONFLICT(circle) DO UPDATE SET summary = excluded.summary",
@@ -231,3 +221,23 @@ export class Store {
     this.#db.close();
   }
 }
+
+export function listingSummary(next: Circle) {
+  const { id, name, asset, period, organiser, state, applicants } = next;
+  const summary = {
+    id,
+    name,
+    asset,
+    period,
+    organiser: { address: organiser.address },
+    params: state.params,
+    status: state.status,
+    approved: applicants.filter((item) => item.decision === "approved").length,
+  };
+  return summary;
+}
+export type Repository = {
+  [K in keyof Store]: (
+    ...args: Parameters<Store[K]>
+  ) => ReturnType<Store[K]> | Promise<ReturnType<Store[K]>>;
+};

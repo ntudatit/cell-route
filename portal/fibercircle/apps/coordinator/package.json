@@ -9,6 +9,8 @@
   },
   "dependencies": {
     "@ckb-ccc/shell": "1.4.0",
-    "@fibercircle/rules": "0.0.0"
+    "@fibercircle/rules": "0.0.0",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1"
   }
 }

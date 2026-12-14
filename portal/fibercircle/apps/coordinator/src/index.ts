@@ -5,6 +5,7 @@ import { circleIndexer, walletVerifier } from "./chain.js";
 import { Coordinator } from "./coordinator.js";
 import { createCoordinatorServer } from "./http.js";
 import { fiberInvoiceVerifier } from "./invoice.js";
+import { PostgresStore } from "./postgres.js";
 import { Store } from "./store.js";
 
 function httpUrl(value: string): string {
@@ -39,9 +40,13 @@ const client = ccc.ClientPublicTestnet.open({
   urls: [httpUrl(process.env.CKB_RPC_URL || "https://testnet.ckbapp.dev/")],
   timeout: 5000,
 });
-if (dbPath !== ":memory:")
+if (!process.env.DATABASE_URL && dbPath !== ":memory:")
   mkdirSync(dirname(dbPath), { recursive: true, mode: 0o700 });
-const store = new Store(dbPath);
+if (process.env.RENDER && !process.env.DATABASE_URL)
+  throw Error("DATABASE_URL required on Render");
+const store = process.env.DATABASE_URL
+  ? await PostgresStore.open(process.env.DATABASE_URL)
+  : new Store(dbPath);
 const localBinary =
   "./infra/invoice/target/debug/circle-invoice" +
   (process.platform === "win32" ? ".exe" : "");
@@ -71,7 +76,7 @@ function tick() {
       pendingTick = undefined;
     });
 }
-const timer = setInterval(tick, 1_000);
+const timer = setInterval(tick, process.env.DATABASE_URL ? 5000 : 1000);
 server.listen(port, host, () => {
   console.log(`FiberCircle coordinator on ${host}:${port} (Pudge Testnet)`);
   tick();
@@ -81,7 +86,7 @@ function stop() {
   clearInterval(timer);
   server.close(() => {
     void Promise.resolve(pendingTick).finally(async () => {
-      store.close();
+      await store.close();
       await client.dispose();
     });
   });

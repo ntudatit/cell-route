@@ -204,7 +204,7 @@ export function createCoordinatorServer(
       const challengeId = makeToken();
       const expiresAt = now + 300;
       const message = `FiberCircle sign-in\nOrigin: ${webOrigin}\nWallet: ${wallet.address}\nNonce: ${challengeId}\nExpires: ${expiresAt}`;
-      service.store.addChallenge(
+      await service.store.addChallenge(
         challengeId,
         { ...wallet, message, expiresAt },
         now,
@@ -214,7 +214,10 @@ export function createCoordinatorServer(
     if (path === "/v1/auth/session" && post) {
       const data = fields(await json(req), ["challengeId", "signature"]);
       const challengeId = string(data.challengeId, 64, /^[0-9a-f]{64}$/);
-      const challenge = service.store.challenge(challengeId, service.now());
+      const challenge = await service.store.challenge(
+        challengeId,
+        service.now(),
+      );
       requireApi(challenge, 401, "Challenge expired or already used");
       const { address, lockHash, message } = challenge;
       const wallet = { address, lockHash };
@@ -230,7 +233,7 @@ export function createCoordinatorServer(
       const token = makeToken();
       const now = service.now();
       const expiresAt = now + 8 * 3600;
-      service.store.openSession(
+      await service.store.openSession(
         challengeId,
         digest(token),
         wallet,
@@ -245,18 +248,17 @@ export function createCoordinatorServer(
         Number(url.searchParams.get("before") ?? Number.MAX_SAFE_INTEGER),
         1,
       );
-      return send(res, 200, service.store.directory(before));
+      return send(res, 200, await service.store.directory(before));
     }
     const listing = /^\/v1\/public-circles\/([a-f0-9-]{36})(\/join)?$/.exec(
       path,
     );
     if (read && listing && !listing[2])
-      return send(res, 200, service.store.listing(listing[1]!));
+      return send(res, 200, await service.store.listing(listing[1]!));
     const inviteMatch = /^\/v1\/invites\/([0-9a-f]{48})(\/join)?$/.exec(path);
     if (read && inviteMatch && !inviteMatch[2]) {
-      const { id, name, state, asset, organiser, period } = service.invite(
-        inviteMatch[1]!,
-      );
+      const { id, name, state, asset, organiser, period } =
+        await service.invite(inviteMatch[1]!);
       return send(res, 200, {
         id,
         name,
@@ -270,7 +272,7 @@ export function createCoordinatorServer(
       req.headers.authorization ?? "",
     );
     const wallet = bearer
-      ? service.store.session(digest(bearer[1]!), service.now())
+      ? await service.store.session(digest(bearer[1]!), service.now())
       : null;
     requireApi(wallet, 401, "Wallet session required");
     if (post && (inviteMatch?.[2] || listing?.[2])) {
@@ -295,9 +297,9 @@ export function createCoordinatorServer(
     requireApi(id, 404, "Route not found");
     const action = group?.[2];
     if (read && action === "membership") {
-      return send(res, 200, service.membership(service.get(id), wallet));
+      return send(res, 200, service.membership(await service.get(id), wallet));
     }
-    const circle = service.visible(id, wallet);
+    const circle = await service.visible(id, wallet);
     if (read) {
       if (!action)
         return send(res, 200, {
@@ -313,19 +315,19 @@ export function createCoordinatorServer(
         });
       if (action === "round/invoice")
         return send(res, 200, {
-          invoice: service.invoice(id, wallet),
+          invoice: service.invoice(circle, wallet),
           round: circle.round?.number,
           attempt: circle.round?.attempt,
         });
       if (action === "round/commission/invoice")
         return send(res, 200, {
-          invoice: service.commissionInvoice(id, wallet),
+          invoice: service.commissionInvoice(circle, wallet),
           round: circle.round?.number,
           attempt: circle.round?.attempt,
         });
       if (action === "history") {
         const after = int(Number(url.searchParams.get("after") ?? 0), 0);
-        const page = service.store.history(id, after, 101);
+        const page = await service.store.history(id, after, 101);
         const events = page.slice(0, 100);
         const nextAfter = page.length > 100 ? events.at(-1)!.id : null;
         return send(res, 200, { events, nextAfter });

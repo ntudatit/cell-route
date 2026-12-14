@@ -30,7 +30,7 @@ import {
   type WalletSignature,
   type WalletVerifier,
 } from "./model.js";
-import type { Store } from "./store.js";
+import type { Repository } from "./store.js";
 
 export interface CircleInput {
   listed?: boolean;
@@ -49,14 +49,14 @@ type RoundRef = { number: number; attempt: number };
 
 export class Coordinator {
   constructor(
-    readonly store: Store,
+    readonly store: Repository,
     readonly wallets: WalletVerifier,
     readonly verifyInvoice: VerifyInvoice,
     readonly now: () => number,
   ) {}
 
-  get(id: string): Circle {
-    const circle = this.store.circle(id);
+  async get(id: string): Promise<Circle> {
+    const circle = await this.store.circle(id);
     requireApi(circle, 404, "Circle not found");
     return circle;
   }
@@ -81,8 +81,8 @@ export class Coordinator {
     );
   }
 
-  visible(id: string, wallet: Wallet): Circle {
-    const circle = this.get(id);
+  async visible(id: string, wallet: Wallet): Promise<Circle> {
+    const circle = await this.get(id);
     requireApi(
       circle.organiser.lockHash === wallet.lockHash ||
         circle.applicants.some(
@@ -122,7 +122,7 @@ export class Coordinator {
     id: string,
     action?: (circle: Circle, emit: Emit, now: number) => void | Promise<void>,
   ): Promise<Circle> {
-    const circle = this.get(id);
+    const circle = await this.get(id);
     const events: TimelineEvent[] = [];
     const now = this.now();
     const emit: Emit = (type, details = {}) =>
@@ -134,7 +134,7 @@ export class Coordinator {
       if (error instanceof RangeError) throw new ApiError(409, error.message);
       throw error;
     }
-    if (events.length > 0) this.store.save(circle, events);
+    if (events.length > 0) await this.store.save(circle, events);
     return circle;
   }
 
@@ -178,7 +178,7 @@ export class Coordinator {
       round: null,
       usedInvoiceHashes: [],
     };
-    this.store.save(circle, [
+    await this.store.save(circle, [
       { at: this.now(), type: "circle-created", details: {} },
     ]);
     return circle;
@@ -200,8 +200,8 @@ export class Coordinator {
     return result.invite!;
   }
 
-  invite(token: string): Circle {
-    const circle = this.store.invite(token);
+  async invite(token: string): Promise<Circle> {
+    const circle = await this.store.invite(token);
     requireApi(
       circle?.state.status === "forming",
       404,
@@ -218,8 +218,13 @@ export class Coordinator {
     });
   }
 
-  join(token: string, wallet: Wallet, fiberKey: string): Promise<Circle> {
-    return this.applyForSeat(this.invite(token).id, wallet, fiberKey, token);
+  async join(token: string, wallet: Wallet, fiberKey: string): Promise<Circle> {
+    return this.applyForSeat(
+      (await this.invite(token)).id,
+      wallet,
+      fiberKey,
+      token,
+    );
   }
 
   applyForSeat(
@@ -500,8 +505,7 @@ export class Coordinator {
     });
   }
 
-  invoice(id: string, wallet: Wallet): Invoice | null {
-    const circle = this.get(id);
+  invoice(circle: Circle, wallet: Wallet): Invoice | null {
     const index = this.#member(circle, wallet);
     const round = circle.round;
     if (round?.phase !== "collecting" || this.now() >= round.deadline!)
@@ -656,8 +660,7 @@ export class Coordinator {
     });
   }
 
-  commissionInvoice(id: string, wallet: Wallet) {
-    const circle = this.get(id);
+  commissionInvoice(circle: Circle, wallet: Wallet) {
     const round = circle.round;
     requireApi(
       round?.winner === this.#member(circle, wallet),
@@ -1014,7 +1017,7 @@ export class Coordinator {
   }
 
   async tick(): Promise<void> {
-    for (const id of this.store.activeCircles()) {
+    for (const id of await this.store.activeCircles()) {
       try {
         await this.#change(id);
       } catch (error) {
