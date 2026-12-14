@@ -65,6 +65,7 @@ import {
   verifyDraw,
 } from "./model";
 import { routingFeeCap, type Connection, type Payments } from "./payment";
+import { router, fundingAllowed } from "./router";
 import { makeSample, sampleHistory, sampleMe } from "./sample";
 import { Directory, cadence, availability } from "./directory";
 import { PudgeReceipt } from "./pudge-receipt";
@@ -313,7 +314,10 @@ export function App({ api, wallet, payments, portal }: Props) {
   const preview =
     route.kind === "sample" || (route.kind === "home" && !session);
   const shown = preview ? sampleCircle : circle;
-  const asset = shown?.asset ?? invitationValue?.asset ?? RUSD;
+  const asset =
+    shown?.asset ??
+    invitationValue?.asset ??
+    (router?.publicRouter ? CKB : RUSD);
   const round = shown?.round;
   const me = shown?.applicants.find((person) =>
     preview
@@ -2290,8 +2294,11 @@ function CreateForm({
           </label>
           <label>
             {t.asset}
-            <select name="asset" defaultValue={listingLabel ? CKB : RUSD}>
-              <option value={RUSD}>RUSD</option>
+            <select
+              name="asset"
+              defaultValue={listingLabel || router?.publicRouter ? CKB : RUSD}
+            >
+              {!router?.publicRouter && <option value={RUSD}>RUSD</option>}
               <option value={CKB}>CKB</option>
             </select>
           </label>
@@ -2440,6 +2447,15 @@ function PaymentSetup({
       </>
     );
   if (!configured) return <p role="status">{t.paymentConfig}</p>;
+  const publicRouter = router?.publicRouter === true;
+  if (publicRouter && asset !== CKB)
+    return (
+      <p role="status">
+        {locale === "vi"
+          ? "Router công khai hiện hỗ trợ vòng CKB Testnet. Hãy chọn CKB khi tạo vòng."
+          : "Public routing is enabled for CKB Testnet circles. Select CKB when creating a circle."}
+      </p>
+    );
   return (
     <>
       <p role="status">
@@ -2454,6 +2470,7 @@ function PaymentSetup({
                 : t.paymentOffline}
       </p>
       <p>{t.paymentTabHint}</p>
+      {publicRouter && <p>Fiber Testnet · {router?.name} · WSS</p>}
       {connection ? (
         <>
           {connection.local !== undefined &&
@@ -2489,16 +2506,43 @@ function PaymentSetup({
               className="inline-form"
               onSubmit={(event) => {
                 event.preventDefault();
-                fund(String(new FormData(event.currentTarget).get("amount")));
+                const field = event.currentTarget.elements.namedItem(
+                  "amount",
+                ) as HTMLInputElement;
+                try {
+                  if (
+                    fundingAllowed(
+                      asset,
+                      parseAmount(field.value),
+                      publicRouter,
+                    )
+                  ) {
+                    fund(field.value);
+                    return;
+                  }
+                } catch {
+                  /* Show the same validation message for malformed input. */
+                }
+                field.setCustomValidity(t.invalidAmount);
+                field.reportValidity();
               }}
             >
-              <p className="wide">{t.needsFunding}</p>
+              <p className="wide">
+                {publicRouter
+                  ? locale === "vi"
+                    ? "Mở kênh cần ít nhất 500 CKB Testnet và thêm phí giao dịch. Một phần số tiền sẽ được giữ lại làm dự trữ."
+                    : "Open a channel with at least 500 Testnet CKB plus transaction fees. Part of the funding is reserved."
+                  : t.needsFunding}
+              </p>
               <label>
                 {t.fundingAmount} ({assetLabel(asset)})
                 <input
                   name="amount"
                   inputMode="decimal"
-                  defaultValue={asset === CKB ? "200" : "20"}
+                  onInput={(e) => e.currentTarget.setCustomValidity("")}
+                  defaultValue={
+                    publicRouter ? "500" : asset === CKB ? "200" : "20"
+                  }
                   required
                 />
               </label>

@@ -43,7 +43,8 @@ const save = (name, values) => {
   );
   console.log("Wrote", name);
 };
-if (process.argv.includes("--check")) {
+const managed = process.argv.includes("--managed");
+if (managed || process.argv.includes("--check")) {
   const base = "https://" + host;
   const get = async (path) => {
     const r = await fetch(base + path, {
@@ -72,6 +73,19 @@ if (process.argv.includes("--check")) {
   });
   assert.equal(preflight.status, 204);
   assert.equal(preflight.headers.get("access-control-allow-origin"), origin);
+  if (managed) {
+    save("portal.env", {
+      VITE_CKB_NETWORK: "testnet",
+      VITE_COORDINATOR_URL: base,
+      VITE_CKB_CIRCLE_CODE_HASH: deployment.codeHash,
+      VITE_CIRCLE_TX_HASH: deployment.txHash,
+      VITE_CIRCLE_OUTPUT_INDEX: deployment.outputIndex,
+    });
+    console.log(
+      "Testnet API, CORS and directory verified. Leave both VITE_FIBER_HUB overrides unset for Bracer.",
+    );
+    process.exit(0);
+  }
   await new Promise((resolve, reject) => {
     const socket = new WebSocket("wss://" + host + "/");
     const timer = setTimeout(() => {

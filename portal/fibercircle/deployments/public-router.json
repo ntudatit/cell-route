@@ -1,0 +1,18 @@
+{
+  "network": "pudge-testnet",
+  "router": "bracer",
+  "date": "2026-12-14",
+  "transport": "native TCP",
+  "sdk": "fnn 0.10.1",
+  "paymentHash": "0xf68e3b9948b488a06097ee04f4eacfc929758557df247130b8df24af88e16e64",
+  "senderChannel": "0xa46464876d754470b12f4c409ce3f358937b12d92df8cf7c6bd2f1946062538900000000",
+  "receiverChannel": "0x7c95fd1bf89c5f7d66c2a736e2b35f13159389b758ed73ab4d835578aa3f0d7b00000000",
+  "senderStatus": "Success",
+  "receiverStatus": "Paid",
+  "amount": "100000000",
+  "fee": "100000",
+  "senderBefore": "40000000000",
+  "senderAfter": "39899900000",
+  "receiverBefore": "40000000000",
+  "receiverAfter": "40100000000"
+}

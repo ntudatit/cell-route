@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { ccc } from "@ckb-ccc/shell";
 import { circleIndexer, walletVerifier } from "./chain.js";
@@ -21,7 +21,7 @@ function httpUrl(value: string): string {
 
 if ((process.env.CKB_NETWORK || "testnet") !== "testnet")
   throw new Error("Coordinator requires Pudge Testnet");
-const port = Number(process.env.COORDINATOR_PORT ?? 8081);
+const port = Number(process.env.COORDINATOR_PORT ?? process.env.PORT ?? 8081);
 if (!Number.isInteger(port) || port < 1 || port > 65535)
   throw new Error("Invalid coordinator port");
 const host = process.env.COORDINATOR_HOST || "127.0.0.1";
@@ -42,10 +42,18 @@ const client = ccc.ClientPublicTestnet.open({
 if (dbPath !== ":memory:")
   mkdirSync(dirname(dbPath), { recursive: true, mode: 0o700 });
 const store = new Store(dbPath);
+const localBinary =
+  "./infra/invoice/target/debug/circle-invoice" +
+  (process.platform === "win32" ? ".exe" : "");
+const binary =
+  process.env.FIBER_INVOICE_BINARY ||
+  (!fiberUrl && existsSync(localBinary) ? localBinary : undefined);
+if (binary && !existsSync(binary))
+  throw new Error("Invoice verifier binary missing");
 const service = new Coordinator(
   store,
   walletVerifier(client.value),
-  fiberInvoiceVerifier(fiberUrl),
+  fiberInvoiceVerifier(fiberUrl, binary),
   () => Math.floor(Date.now() / 1000),
 );
 const server = createCoordinatorServer(

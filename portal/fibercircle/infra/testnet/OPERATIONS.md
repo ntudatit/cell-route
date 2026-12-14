@@ -1,6 +1,29 @@
 # FiberCircle • Pudge Testnet
 
-## Máy chủ và kết nối
+## Render và router công khai
+
+1. [Triển khai Blueprint trên Render](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Fntudatit%2Fcell-route) từ nhánh `main`. Kiểm tra chi phí trước khi xác nhận. Blueprint dùng một dịch vụ Starter ở Singapore, ổ đĩa 1 GB tại `/data` cho SQLite và tắt tự động triển khai. Giữ một instance, sao lưu dữ liệu trước khi nâng cấp và triển khai thủ công sau khi CI thành công.
+2. Giữ `COORDINATOR_WEB_ORIGIN=https://cellroute.vercel.app` hoặc đổi sang origin HTTPS của portal. Docker image có sẵn trình xác minh chữ ký invoice từ Fiber. Không cần cấu hình RPC của fnn hay khóa ví trên Render.
+3. Sau khi dịch vụ sẵn sàng, từ `portal/fibercircle` thay hostname bằng tên do Render cấp rồi chạy với Node 24.
+
+```powershell
+$env:FIBERCIRCLE_TESTNET_HOST="your-service.onrender.com"
+$env:PORTAL_ORIGIN="https://cellroute.vercel.app"
+node infra/testnet/configure.mjs --managed
+```
+
+4. Khi kiểm tra Testnet, danh sách công khai và CORS thành công, nhập các biến trong `data/hosting/portal.env` vào Vercel Production rồi build lại portal. Xóa cả `VITE_FIBER_HUB_MULTIADDR` và `VITE_FIBER_HUB_PUBKEY` để dùng Bracer qua WSS. Để chọn Bottle, dùng đúng cặp address và pubkey trong [routers.json](../../apps/web/src/routers.json). Đổi router không chuyển số dư giữa các kênh.
+5. Kiểm tra trang `/fibercircle/circles` trong cửa sổ riêng tư. Yêu cầu tới `/v1/public-circles` phải trả JSON từ Render. Tạo một vòng công khai bằng ví Testnet rồi kiểm tra từ ví thứ hai và sau khi khởi động lại dịch vụ.
+
+[Router Testnet](https://www.fiber.world/docs/quick-start/network-resources) yêu cầu tối thiểu 500 CKB cho mỗi kênh. Kết nối WSS và tạo invoice chưa cấp thanh khoản. Cần kênh có đủ số dư gửi và khả năng nhận trước khi trả tiền.
+
+### Kiểm tra cục bộ
+
+Từ `portal/fibercircle`, chạy `npm run ci:build:coordinator` và `cargo build --locked --manifest-path infra/invoice/Cargo.toml`. Từ `portal`, chạy `node scripts/check-circle-runtime.mjs bracer --verify` hoặc thay `bracer` bằng `bottle` với Chrome. Bài thử tạo, xác minh, tải lại và hủy invoice chưa thanh toán.
+
+Biên nhận [giao dịch qua Bracer](../../deployments/public-router.json) ghi số tiền bằng shannon. Chạy `node verify-router.mjs` từ `portal/fibercircle` trên máy có hai node gốc để đối chiếu trạng thái và phí mà không chuyển thêm tiền.
+
+## Tùy chọn tự vận hành Hub và máy chủ
 
 Dùng Linux với ổ đĩa bền vững, Node 24, Docker Compose v2 và một bản ghi DNS A trỏ về máy chủ. Cho phép TCP 80 và 443 đến Caddy. Các cổng RPC 8227, 8230, 8081 và WebSocket nội bộ 8229 chỉ nghe trên loopback. Không dùng chung máy này với dịch vụ khác đang giữ cổng 80 hoặc 443.
 

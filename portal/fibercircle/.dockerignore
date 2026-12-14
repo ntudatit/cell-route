@@ -14,3 +14,4 @@ deployments/
 **/id_ed25519
 **/ckb/key
 **/sk
+infra/invoice/target/

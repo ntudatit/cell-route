@@ -101,6 +101,7 @@ export default defineConfig(({ mode }) => {
       watch: {
         ignored: [
           "**/fibercircle/contracts/target/**",
+          "**/fibercircle/infra/invoice/target/**",
           "**/fibercircle/data/**",
         ],
       },

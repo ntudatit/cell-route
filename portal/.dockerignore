@@ -14,3 +14,4 @@ fibercircle/contracts/target
 fibercircle/deployments/*
 !fibercircle/deployments/testnet.json
 !fibercircle/deployments/round-1.json
+fibercircle/infra/invoice/target/

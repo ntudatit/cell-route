@@ -7,6 +7,7 @@ import {
   type Connection,
   type PaymentCommands,
 } from "./payment";
+import { router, fundingAllowed } from "./router";
 import "./styles.css";
 
 const params = new URLSearchParams(location.hash.slice(1));
@@ -14,13 +15,8 @@ const locale: Locale = params.get("locale") === "vi" ? "vi" : "en";
 const t = copy[locale];
 const id = params.get("id");
 const lock = params.get("lock");
-const hubAddress = import.meta.env.VITE_FIBER_HUB_MULTIADDR as
-  string | undefined;
-const hubPublicKey =
-  (import.meta.env.VITE_FIBER_HUB_PUBKEY as string | undefined)
-    ?.trim()
-    .replace(/^0x/, "")
-    .toLowerCase() || undefined;
+const hubAddress = router?.address;
+const hubPublicKey = router?.pubkey;
 const rpcUrl =
   import.meta.env.VITE_CKB_RPC_URL || "https://testnet.ckbapp.dev/";
 const ethereumStyleHex = (bytes: Uint8Array) =>
@@ -90,12 +86,9 @@ async function runtime(prefix: string, address: string) {
     "error",
     prefix,
   );
-  const transport = address.split("/p2p/")[0];
   const findHub = async () =>
-    (await node.listPeers()).peers.find((item) =>
-      hubPublicKey
-        ? cleanKey(item.pubkey) === hubPublicKey
-        : item.address.split("/p2p/")[0] === transport,
+    (await node.listPeers()).peers.find(
+      (item) => cleanKey(item.pubkey) === hubPublicKey,
     );
   try {
     await node.connectPeer({ address, pubkey: hubPublicKey, save: true });
@@ -170,8 +163,11 @@ async function runtime(prefix: string, address: string) {
     status: ({ asset }) => connection(asset),
     async fund({ asset, amount }) {
       const current = await connection(asset);
-      if (BigInt(amount) <= 0n)
-        throw new Error("Expected a positive funding amount");
+      if (
+        !router ||
+        !fundingAllowed(asset, BigInt(amount), router.publicRouter)
+      )
+        throw new Error("Unsupported router funding");
       if (current.phase !== "connected") return current;
       peersFunding.add(asset);
       try {

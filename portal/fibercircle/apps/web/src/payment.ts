@@ -1,3 +1,4 @@
+import { router } from "./router";
 import type { Relay } from "./api";
 import type { Locale } from "./i18n";
 
@@ -58,7 +59,7 @@ export function browserPayments(): Payments {
   let lock: string | undefined;
   let channelId: string | undefined;
   const tabKey = "fibercircle-runtime";
-  const configured = Boolean(import.meta.env.VITE_FIBER_HUB_MULTIADDR);
+  const configured = Boolean(router);
   const outstanding = new Map<string, () => void>();
 
   function disconnect() {

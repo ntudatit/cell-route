@@ -1,0 +1,25 @@
+# FiberCircle Testnet. One persistent writer and no private Fiber node.
+services:
+  - type: web
+    name: cellroute-fibercircle
+    runtime: docker
+    plan: starter
+    region: singapore
+    numInstances: 1
+    autoDeployTrigger: "off"
+    dockerfilePath: ./portal/fibercircle/infra/coordinator/Dockerfile
+    dockerContext: ./portal/fibercircle
+    healthCheckPath: /health
+    disk:
+      name: circle-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: PORT
+        value: "8081"
+      - key: COORDINATOR_WEB_ORIGIN
+        value: https://cellroute.vercel.app
+      - key: CKB_CIRCLE_CODE_HASH
+        value: "0x00884f5f26633caf0252922918d431e6363874b977118dd5168ea3302fea5d88"
+      - key: CKB_NETWORK
+        value: testnet

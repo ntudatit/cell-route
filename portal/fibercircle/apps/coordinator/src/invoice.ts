@@ -1,7 +1,9 @@
 import { ccc } from "@ckb-ccc/shell";
 import { ApiError, ckbAsset, requireApi, type VerifyInvoice } from "./model.js";
 
-interface ParsedInvoice {
+import { parseSignedInvoice } from "./native-invoice.js";
+
+export interface ParsedInvoice {
   currency: string;
   amount: string | null;
   signature: string | null;
@@ -12,36 +14,46 @@ interface ParsedInvoice {
   };
 }
 
+async function parseRpc(
+  rpcUrl: string | undefined,
+  input: { invoice: string },
+) {
+  requireApi(rpcUrl, 503, "Fiber invoice parser is unset");
+  let reply;
+  try {
+    const response = await fetch(rpcUrl, {
+      method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(5_000),
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "parse_invoice",
+        params: [{ invoice: input.invoice }],
+      }),
+    });
+    if (!response.ok) throw new Error("Fiber RPC response failed");
+    reply = (await response.json()) as {
+      result?: { invoice: ParsedInvoice };
+      error?: unknown;
+    };
+  } catch {
+    throw new ApiError(503, "Fiber invoice parser is unavailable");
+  }
+  if (reply.error)
+    throw new ApiError(400, "Fiber rejected the invoice encoding");
+  return reply.result?.invoice;
+}
+
 export function fiberInvoiceVerifier(
   rpcUrl: string | undefined,
+  binary?: string,
 ): VerifyInvoice {
   return async (input, terms) => {
-    requireApi(rpcUrl, 503, "Fiber invoice parser is unset");
-    let reply;
-    try {
-      const response = await fetch(rpcUrl, {
-        method: "POST",
-        redirect: "error",
-        signal: AbortSignal.timeout(5_000),
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 1,
-          method: "parse_invoice",
-          params: [{ invoice: input.invoice }],
-        }),
-      });
-      if (!response.ok) throw new Error("Fiber RPC response failed");
-      reply = (await response.json()) as {
-        result?: { invoice: ParsedInvoice };
-        error?: unknown;
-      };
-    } catch {
-      throw new ApiError(503, "Fiber invoice parser is unavailable");
-    }
-    if (reply.error)
-      throw new ApiError(400, "Fiber rejected the invoice encoding");
-    const invoice = reply.result?.invoice;
+    const invoice = binary
+      ? await parseSignedInvoice(binary, input.invoice)
+      : await parseRpc(rpcUrl, input);
     try {
       const attrs = Object.assign({}, ...(invoice?.data.attrs ?? []));
       const asset = attrs.udt_script
