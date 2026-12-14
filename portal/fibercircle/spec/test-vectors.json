@@ -1,0 +1,275 @@
+{
+ "note": "Illustrative numbers from the proposal. Amounts are whole RUSD for readability; use smallest units in code.",
+ "ten_members_vouched_50pct": {
+  "params": {
+   "n": 10,
+   "contribution": 100,
+   "fee_rate_bp": 1000,
+   "lp_share_bp": 2000,
+   "deposit_share_bp": 5000,
+   "base_deposit": 200,
+   "pot": 900
+  },
+  "rounds": [
+   {
+    "round": 1,
+    "rounds_remaining": 9,
+    "fee": 90,
+    "lp_cut": 18,
+    "pool_cut": 72,
+    "payout": 810,
+    "owed_after": 900,
+    "deposit_required": 450,
+    "deposit_change": 250,
+    "uncovered": 450,
+    "surplus_share": 36,
+    "net_over_cycle": -54
+   },
+   {
+    "round": 2,
+    "rounds_remaining": 8,
+    "fee": 80,
+    "lp_cut": 16,
+    "pool_cut": 64,
+    "payout": 820,
+    "owed_after": 800,
+    "deposit_required": 400,
+    "deposit_change": 200,
+    "uncovered": 400,
+    "surplus_share": 36,
+    "net_over_cycle": -44
+   },
+   {
+    "round": 3,
+    "rounds_remaining": 7,
+    "fee": 70,
+    "lp_cut": 14,
+    "pool_cut": 56,
+    "payout": 830,
+    "owed_after": 700,
+    "deposit_required": 350,
+    "deposit_change": 150,
+    "uncovered": 350,
+    "surplus_share": 36,
+    "net_over_cycle": -34
+   },
+   {
+    "round": 4,
+    "rounds_remaining": 6,
+    "fee": 60,
+    "lp_cut": 12,
+    "pool_cut": 48,
+    "payout": 840,
+    "owed_after": 600,
+    "deposit_required": 300,
+    "deposit_change": 100,
+    "uncovered": 300,
+    "surplus_share": 36,
+    "net_over_cycle": -24
+   },
+   {
+    "round": 5,
+    "rounds_remaining": 5,
+    "fee": 50,
+    "lp_cut": 10,
+    "pool_cut": 40,
+    "payout": 850,
+    "owed_after": 500,
+    "deposit_required": 250,
+    "deposit_change": 50,
+    "uncovered": 250,
+    "surplus_share": 36,
+    "net_over_cycle": -14
+   },
+   {
+    "round": 6,
+    "rounds_remaining": 4,
+    "fee": 40,
+    "lp_cut": 8,
+    "pool_cut": 32,
+    "payout": 860,
+    "owed_after": 400,
+    "deposit_required": 200,
+    "deposit_change": 0,
+    "uncovered": 200,
+    "surplus_share": 36,
+    "net_over_cycle": -4
+   },
+   {
+    "round": 7,
+    "rounds_remaining": 3,
+    "fee": 30,
+    "lp_cut": 6,
+    "pool_cut": 24,
+    "payout": 870,
+    "owed_after": 300,
+    "deposit_required": 150,
+    "deposit_change": -50,
+    "uncovered": 150,
+    "surplus_share": 36,
+    "net_over_cycle": 6
+   },
+   {
+    "round": 8,
+    "rounds_remaining": 2,
+    "fee": 20,
+    "lp_cut": 4,
+    "pool_cut": 16,
+    "payout": 880,
+    "owed_after": 200,
+    "deposit_required": 100,
+    "deposit_change": -100,
+    "uncovered": 100,
+    "surplus_share": 36,
+    "net_over_cycle": 16
+   },
+   {
+    "round": 9,
+    "rounds_remaining": 1,
+    "fee": 10,
+    "lp_cut": 2,
+    "pool_cut": 8,
+    "payout": 890,
+    "owed_after": 100,
+    "deposit_required": 50,
+    "deposit_change": -150,
+    "uncovered": 50,
+    "surplus_share": 36,
+    "net_over_cycle": 26
+   },
+   {
+    "round": 10,
+    "rounds_remaining": 0,
+    "fee": 0,
+    "lp_cut": 0,
+    "pool_cut": 0,
+    "payout": 900,
+    "owed_after": 0,
+    "deposit_required": 0,
+    "deposit_change": -200,
+    "uncovered": 0,
+    "surplus_share": 36,
+    "net_over_cycle": 36
+   }
+  ],
+  "totals": {
+   "fees": 450,
+   "lp": 90,
+   "surplus_pool": 360,
+   "share_each": 36,
+   "dust_to_lp": 0
+  }
+ },
+ "ten_members_new_100pct": [
+  {
+   "round": 1,
+   "deposit_required": 900,
+   "uncovered": 0
+  },
+  {
+   "round": 2,
+   "deposit_required": 800,
+   "uncovered": 0
+  },
+  {
+   "round": 3,
+   "deposit_required": 700,
+   "uncovered": 0
+  },
+  {
+   "round": 4,
+   "deposit_required": 600,
+   "uncovered": 0
+  },
+  {
+   "round": 5,
+   "deposit_required": 500,
+   "uncovered": 0
+  },
+  {
+   "round": 6,
+   "deposit_required": 400,
+   "uncovered": 0
+  },
+  {
+   "round": 7,
+   "deposit_required": 300,
+   "uncovered": 0
+  },
+  {
+   "round": 8,
+   "deposit_required": 200,
+   "uncovered": 0
+  },
+  {
+   "round": 9,
+   "deposit_required": 100,
+   "uncovered": 0
+  },
+  {
+   "round": 10,
+   "deposit_required": 0,
+   "uncovered": 0
+  }
+ ],
+ "bond_limit": {
+  "description": "Sum of uncovered amounts at the moment each round opens, if every winner takes the pot at a 50% deposit and nobody defaults",
+  "per_round": [
+   450,
+   850,
+   1150,
+   1350,
+   1450,
+   1450,
+   1350,
+   1150,
+   850,
+   450
+  ],
+  "bond_needed": 1450
+ },
+ "hub_liquidity": {
+  "description": "Hub-side balance needed on each winner's channel = pot minus what that member has already paid in",
+  "total": 4500
+ },
+ "five_members_with_one_missed_window": {
+  "params": {
+   "n": 5,
+   "contribution": 20,
+   "fee_rate_bp": 1000,
+   "lp_share_bp": 2000,
+   "deposit_share_bp": 5000,
+   "base_deposit": 40,
+   "pot": 80
+  },
+  "order": [
+   "A",
+   "B",
+   "C",
+   "D",
+   "E"
+  ],
+  "event": "D misses the window in round 3; round re-run next day; 20 from D's deposit goes to C; D gets no surplus share",
+  "fees_by_winner": {
+   "A": 8,
+   "B": 6,
+   "C": 4,
+   "D": 2,
+   "E": 0
+  },
+  "surplus_pool": 18,
+  "share_each_of_ABCE": 4,
+  "net_over_cycle": {
+   "A": -4,
+   "B": -2,
+   "C": 20,
+   "D": -22,
+   "E": 4
+  },
+  "lp_cut_floor_per_fee": 2,
+  "dust_to_lp": 2,
+  "lp_total": 4,
+  "check_sum_of_nets_plus_lp_total": 0,
+  "note": "In whole units, per-fee flooring gives the LP 2 and leaves 2 of dust, which also goes to the LP (rule R6): 4 in total, as in the proposal."
+ }
+}

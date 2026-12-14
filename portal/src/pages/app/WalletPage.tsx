@@ -11,6 +11,7 @@ import {
  ShieldCheck,
 } from "lucide-react";
 import { AppLayout, PageHero } from "../../components/layout/AppLayout";
+import { clientNetwork } from "../../utils/network";
 import { useWallet } from "../../hooks/useWallet";
 
 export function WalletPage() {
@@ -30,7 +31,7 @@ export function WalletPage() {
   setSignType(String(signer.signType ?? "Wallet dependent"));
  }, [signer]);
 
- const network = client.addressPrefix === "ckb" ? "CKB Mainnet" : "CKB Testnet";
+ const network = "CKB " + clientNetwork(client);
 
  return (
   <AppLayout>
@@ -90,7 +91,7 @@ export function WalletPage() {
     <div className="wallet-side-column">
      <section className="panel balance-panel">
       <span className="page-eyebrow">Balance</span>
-      <strong className="wallet-balance">{walletState.balanceCkb} <small>CKB</small></strong>
+      <strong className="wallet-balance">{walletState.loading || walletState.error ? "—" : walletState.balanceCkb} <small>CKB</small></strong>
       <p>Live balance from the active CCC signer.</p>
      </section>
 

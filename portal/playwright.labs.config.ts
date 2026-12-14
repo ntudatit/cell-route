@@ -4,6 +4,7 @@ export default defineConfig({
   testMatch: [
     "rgbpp.spec.ts",
     "simple-lock.spec.ts",
+    "dev-console.spec.ts",
     "spore-week8.spec.ts",
     "live-labs.spec.ts",
     "ickb.spec.ts",
@@ -20,8 +21,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "npm run preview -- --host 127.0.0.1 --port 4190",
+    command: "npm run build:labs && npm run preview -- --outDir dist-labs --host 127.0.0.1 --port 4190",
     port: 4190,
-    reuseExistingServer: true,
+    reuseExistingServer: false,
   },
 });

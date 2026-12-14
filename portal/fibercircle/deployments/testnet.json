@@ -1,0 +1,9 @@
+{
+  "network": "pudge-testnet",
+  "txHash": "0xe1da253a4c13a712c3cc9b554724d9d922bdb90d1231b3245e2dba6ab8bb15d7",
+  "outputIndex": 0,
+  "typeId": "0x52120d04e858c8358b0e68ce63d8b929abd3943fe2f84e91e46fdcc77f5a23d9",
+  "codeHash": "0x00884f5f26633caf0252922918d431e6363874b977118dd5168ea3302fea5d88",
+  "hashType": "type",
+  "binarySha256": "f37828d249c7150e6f904cefe732298dbdde5979fd12bf717a9dc47c13a2e59f"
+}

@@ -1,0 +1,86 @@
+array Uint16 [byte; 2];
+array Uint64 [byte; 8];
+array Uint128 [byte; 16];
+array Hash [byte; 32];
+array Pubkey [byte; 33];
+
+struct Rules {
+    id: Hash,
+    organiser: Hash,
+    liquidity_provider: Hash,
+    asset: Hash,
+    n: byte,
+    contribution: Uint128,
+    base_deposit: Uint128,
+    commission: Uint128,
+    period: Uint64,
+    window: Uint64,
+    challenge_window: Uint64,
+    reserve: Uint64,
+    fee_rate: Uint16,
+    deposit_share: Uint16,
+    lp_share: Uint16,
+}
+
+struct Round {
+    round: byte,
+    status: byte,
+    phase: byte,
+    winner: byte,
+    deadline: Uint64,
+    claim: byte,
+    elapsed: byte,
+}
+
+struct Member {
+    lock: Hash,
+    fiber_key: Pubkey,
+    vouched: byte,
+    received: byte,
+    deposit: Uint128,
+    owed: Uint128,
+}
+
+struct Payment {
+    member: byte,
+    hash: Hash,
+}
+
+struct Default {
+    round: byte,
+    member: byte,
+    credited: byte,
+}
+
+vector Members <Member>;
+vector Payments <Payment>;
+vector Defaults <Default>;
+vector Order <byte>;
+
+table Circle {
+    version: byte,
+    rules: Rules,
+    round: Round,
+    bond: Uint128,
+    pool: Uint128,
+    members: Members,
+    payments: Payments,
+    defaults: Defaults,
+    fallback: Order,
+}
+
+struct DrawAnchor {
+    commitment: Hash,
+    seed: Hash,
+    transcript: Hash,
+}
+
+table AnchoredCircle {
+    circle: Circle,
+    draw: DrawAnchor,
+}
+
+struct Action {
+    opcode: byte,
+    member: byte,
+}

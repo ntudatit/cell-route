@@ -1,5 +1,5 @@
 import { useFeatureSigner } from '../../dev-console/hooks';
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ccc } from "@ckb-ccc/connector-react";
 import { Copy, RefreshCw } from "lucide-react";
 import { AppLayout, PageHero } from "../../components/layout/AppLayout";
@@ -31,9 +31,13 @@ export function CellsPage() {
  const [status, setStatus] = useState("Connect a wallet to load live Cells.");
  const [loading, setLoading] = useState(false);
 
+ const request = useRef(0);
  const load = useCallback(async () => {
+  const id = ++request.current;
+  setCells([]);
+  setSelected(null);
+  setLoading(Boolean(signer));
   if (!signer) {
-   setCells([]);
    setStatus("Connect a wallet to load live Cells.");
    return;
   }
@@ -42,6 +46,7 @@ export function CellsPage() {
   try {
    const rows: CellRow[] = [];
    for await (const cell of signer.findCells({}, true, "desc", 20)) {
+    if (id !== request.current) return;
     rows.push({
      capacity: ccc.fixedPointToString(cell.cellOutput.capacity),
      lock: shortJson(cell.cellOutput.lock),
@@ -51,15 +56,18 @@ export function CellsPage() {
      raw: cell,
     });
    }
+   if (id !== request.current) return;
    setCells(rows);
    setSelected(rows[0] ?? null);
    setStatus(`Live Cells (${rows.length})`);
   } catch (error) {
-   setStatus(error instanceof Error ? error.message : String(error));
+   if (id === request.current) setStatus(error instanceof Error ? error.message : String(error));
+  } finally {
+   if (id === request.current) setLoading(false);
   }
  }, [signer]);
 
- useEffect(() => { void load(); }, [load]);
+ useEffect(() => { void load(); return () => { request.current++; }; }, [load]);
 
  return (
   <AppLayout>
@@ -68,7 +76,7 @@ export function CellsPage() {
     title="Live Cells"
     description="Query Cells controlled by the connected signer and inspect their capacity, scripts, data and OutPoint."
     actions={
-     <button className="btn secondary compact" onClick={() => void load()}>
+     <button className="btn secondary compact" disabled={loading} onClick={() => void load()}>
       {loading ? <LoadingSpinner size={16}/> : <RefreshCw size={16}/>} {loading ? "Loading..." : "Refresh"}
      </button>
     }

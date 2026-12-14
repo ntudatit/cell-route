@@ -1,0 +1,14 @@
+{
+  "name": "@fibercircle/coordinator",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --project tsconfig.build.json"
+  },
+  "dependencies": {
+    "@ckb-ccc/shell": "1.4.0",
+    "@fibercircle/rules": "0.0.0"
+  }
+}

@@ -1,6 +1,6 @@
 import { useFeatureSigner, useFeatureCcc } from '../dev-console/hooks';
 import { clientNetwork } from "../utils/network";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ccc } from "@ckb-ccc/connector-react";
 import {
@@ -42,16 +42,20 @@ export function Dashboard() {
   network: "",
  });
  const [dashboard, setDashboard] = useState<DashboardResponse>(emptyDashboard);
- const [liveCellCount, setLiveCellCount] = useState(0);
+ const [liveCellCount, setLiveCellCount] = useState<number | null>(null);
+ const request = useRef(0);
+ const canReadActivity = !!wallet.address && auth.authenticated && auth.walletAddress === wallet.address;
  const [backendError, setBackendError] = useState("");
  const [backendLoading, setBackendLoading] = useState(false);
  const [cellsLoading, setCellsLoading] = useState(false);
 
  const loadBackend = useCallback(async () => {
+  const id = ++request.current;
   try {
    setBackendLoading(true);
    setBackendError("");
    const networkInfo = await backendApi.getNetwork();
+   if (id !== request.current) return;
    setNetwork(networkInfo);
 
    if (networkInfo.network.toLowerCase() !== clientNetwork(client)) {
@@ -59,41 +63,46 @@ export function Dashboard() {
     throw new Error("Activity service uses another network; connect a matching backend.");
    }
    if (wallet.address && auth.authenticated && auth.walletAddress === wallet.address) {
-    setDashboard(await backendApi.getDashboard(wallet.address));
+    const data = await backendApi.getDashboard(wallet.address);
+    if (id === request.current) setDashboard(data);
    } else {
     setDashboard(emptyDashboard);
    }
   } catch (error) {
+   if (id !== request.current) return;
+   setDashboard(emptyDashboard);
    setBackendError(error instanceof Error ? error.message : String(error));
   } finally {
-   setBackendLoading(false);
+   if (id === request.current) setBackendLoading(false);
   }
  }, [wallet.address, client, auth.authenticated, auth.walletAddress]);
 
- const loadCells = useCallback(async () => {
-  if (!signer) {
-   setLiveCellCount(0);
-   return;
-  }
-
-  let count = 0;
+ useEffect(() => {
+  let active = true;
+  setLiveCellCount(null);
+  if (!signer) return;
   setCellsLoading(true);
-  try {
-   for await (const _cell of signer.findCells({}, true, "desc", 50)) {
-    count += 1;
+  void (async () => {
+   try {
+    let count = 0;
+    for await (const _cell of signer.findCells({}, true, "desc", 50)) {
+     if (!active || ++count >= 50) break;
+    }
+    if (active) setLiveCellCount(count);
+   } catch {
+    if (active) setLiveCellCount(null);
+   } finally {
+    if (active) setCellsLoading(false);
    }
-   setLiveCellCount(count);
-  } catch {
-   setLiveCellCount(0);
-  } finally {
-   setCellsLoading(false);
-  }
+  })();
+  return () => { active = false; };
  }, [signer]);
 
  useEffect(() => {
+  setDashboard(emptyDashboard);
   void loadBackend();
-  void loadCells();
- }, [loadBackend, loadCells]);
+  return () => { request.current++; };
+ }, [loadBackend]);
 
  useEffect(() => {
   const hasPending = dashboard.recentTransactions.some(
@@ -129,8 +138,8 @@ export function Dashboard() {
   <AppLayout>
    <PageHero
     eyebrow="Overview"
-    title="CKB DApp Dashboard"
-    description="One application integrating CCC wallet connection, Cell queries, CKB transactions, xUDT, Spore/DOB and message signing."
+    title="CKB Dashboard"
+    description="Wallet balance and live Cells come from CKB. Activity includes only transactions tracked by the connected service."
    />
 
    {backendError && (
@@ -146,25 +155,25 @@ export function Dashboard() {
    <section className="dashboard-kpis">
     <article className="kpi-card">
      <span>Total Balance</span>
-     <strong>{wallet.balanceCkb} <small>CKB</small></strong>
+     <strong>{wallet.loading || wallet.error ? "—" : wallet.balanceCkb} <small>CKB</small></strong>
      <p>Connected wallet</p>
     </article>
 
     <article className="kpi-card">
      <span>Live Cells</span>
-     <strong>{cellsLoading ? <LoadingSpinner size={22}/> : liveCellCount}</strong>
+     <strong>{cellsLoading ? <LoadingSpinner size={22}/> : liveCellCount === 50 ? "50+" : liveCellCount ?? "—"}</strong>
      <p>Up to first 50 queried Cells</p>
     </article>
 
     <article className="kpi-card">
      <span>Transactions</span>
-     <strong>{backendLoading ? <LoadingSpinner size={22}/> : dashboard.trackedTransactions}</strong>
-     <p>Tracked by Backend</p>
+     <strong>{backendLoading ? <LoadingSpinner size={22}/> : canReadActivity && !backendError ? dashboard.trackedTransactions : "—"}</strong>
+     <p>{canReadActivity ? "Tracked by API" : "Sign in to view tracked activity"}</p>
     </article>
 
     <article className="kpi-card">
      <span>Network</span>
-     <strong className="kpi-network">{network.network || frontendNetwork}</strong>
+     <strong className="kpi-network">{frontendNetwork}</strong>
      <p>Tip #{dashboard.tipBlockNumber || "—"}</p>
     </article>
    </section>

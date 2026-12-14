@@ -12,7 +12,7 @@ export function CccProvider({ children }: { children: ReactNode }) {
    : [{ name: 'CKB Testnet', client: createClient('testnet') }, { name: 'OffCKB Devnet', client: createClient('devnet') }, { name: 'CKB Mainnet', client: createClient('mainnet') }]), [defaultClient]);
  return (
   <ccc.Provider
-   name="FiberPay"
+   name="CellRoute"
    defaultClient={defaultClient}
    clientOptions={clientOptions}
    connectorProps={{

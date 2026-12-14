@@ -58,7 +58,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <Header address={wallet.address} network={network} tip={tip} menuExpanded={menuExpanded} onToggleMenu={toggleMenu} menuButtonRef={menuButton} />
       <div className="content-body">{network === 'mainnet' && <p className="status-line" role="note">CKB Mainnet · Transactions use real CKB. Review the recipient, amount and fee in your wallet.</p>}{children}</div>
       <footer className="ops-footer-strip">
-        <span><RadioTower size={13} /> FiberPay Platform <b>v1.5.0 · Hybrid Fiber</b></span>
+        <span><RadioTower size={13} /> CellRoute <b>CKB Portal</b></span>
         <span><LockKeyhole size={13} /> Wallet-controlled signing</span>
         <span><i className={connected ? 'footer-live' : 'footer-offline'} /> CKB {network} · {connected ? `tip #${tip}` : 'RPC unavailable'}</span>
       </footer>

@@ -1,5 +1,5 @@
 import { useFeatureSigner } from '../dev-console/hooks';
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ccc } from "@ckb-ccc/connector-react";
 
 export type WalletSnapshot = {
@@ -18,7 +18,9 @@ export function useWallet() {
   error: "",
  });
 
+ const request = useRef(0);
  const refresh = useCallback(async () => {
+  const id = ++request.current;
   if (!signer) {
    setSnapshot({ address: "", balanceCkb: "0", loading: false, error: "" });
    return;
@@ -30,6 +32,7 @@ export function useWallet() {
     signer.getRecommendedAddress(),
     signer.getBalance(),
    ]);
+   if (id !== request.current) return;
    setSnapshot({
     address,
     balanceCkb: ccc.fixedPointToString(balance),
@@ -37,6 +40,7 @@ export function useWallet() {
     error: "",
    });
   } catch (error) {
+   if (id !== request.current) return;
    setSnapshot((current) => ({
     ...current,
     loading: false,
@@ -46,8 +50,10 @@ export function useWallet() {
  }, [signer]);
 
  useEffect(() => {
+  setSnapshot({ address: "", balanceCkb: "0", loading: !!signer, error: "" });
   void refresh();
- }, [refresh]);
+  return () => { request.current++; };
+ }, [refresh, signer]);
 
  return { signer, ...snapshot, refresh };
 }

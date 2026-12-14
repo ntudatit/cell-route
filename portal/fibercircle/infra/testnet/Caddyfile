@@ -1,0 +1,13 @@
+# The name must resolve to the Testnet server before loading this file.
+{$FIBERCIRCLE_TESTNET_HOST} {
+	@fiber {
+		path /
+		header Upgrade websocket
+	}
+	handle @fiber {
+		reverse_proxy 127.0.0.1:8229
+	}
+	handle {
+		reverse_proxy 127.0.0.1:8081
+	}
+}

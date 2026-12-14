@@ -1,28 +1,13 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import type { Connect } from "vite";
-export const FIBER_ROUTE_PREFIXES = [
-  "/checkout",
-  "/merchant",
-  "/fiber-node",
-  "/fiber-ops",
-  "/fiber-ai",
-  "/fiber-merchant",
-  "/fiber-transfers",
-  "/fiber-lab",
-];
+import { isFiberRoute } from "./src/utils/routes";
+export { isFiberRoute, FIBER_ROUTE_PREFIXES } from "./src/utils/routes";
 const isolationHeaders = {
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Embedder-Policy": "require-corp",
   "Cross-Origin-Resource-Policy": "cross-origin",
 };
-
-export function isFiberRoute(url?: string) {
-  const pathname = url?.split("?", 1)[0] ?? "/";
-  return FIBER_ROUTE_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
-  );
-}
 
 function fiberRouteIsolation() {
   const middleware: Connect.NextHandleFunction = (request, response, next) => {
@@ -48,6 +33,7 @@ function fiberRouteIsolation() {
 export default defineConfig({
   plugins: [fiberRouteIsolation(), react()],
   server: {
+    watch: { ignored: ["**/fibercircle/contracts/target/**", "**/fibercircle/data/**"] },
     port: 5173,
     strictPort: true,
     proxy: { '/ssri-rpc': { target: 'http://127.0.0.1:9090', rewrite: () => '/' } },

@@ -1,19 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { currentScope, scopeFor, setLogNetwork } from './features';
 import { beginOperation, clearLogs, exportLogs, instrument, LOG_LIMIT, SCOPE_LIMIT, snapshot, traceCall } from './store';
-const scope = scopeFor('/simple-lock', '', 'testnet');
+const scope = scopeFor('/explorer', '', 'testnet');
 afterEach(() => { clearLogs(scope.key); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 describe('feature developer logs', () => {
  it('isolates features, Fiber tools and networks', () => {
   const other = scopeFor('/wallet', '', 'mainnet'); clearLogs(other.key);
   beginOperation(scope, 'action', 'derive').complete();
   expect(snapshot(other.key)).toHaveLength(0);
-  expect(scopeFor('/simple-lock', '', 'mainnet').key).not.toBe(scope.key);
+  expect(scopeFor('/explorer', '', 'mainnet').key).not.toBe(scope.key);
   expect(scopeFor('/fiber-ops', '#channels', 'testnet').key).not.toBe(scopeFor('/fiber-ops', '#incidents', 'testnet').key);
   expect(scopeFor('/transactions', '', 'testnet').feature).toBe('/activity-log');
  });
  it('keeps pending work in its originating scope after navigation', async () => {
-  vi.stubGlobal('location', { pathname: '/simple-lock', hash: '' }); setLogNetwork('testnet');
+  vi.stubGlobal('location', { pathname: '/explorer', hash: '' }); setLogNetwork('testnet');
   let resolve!: (value: string) => void;
   const api = instrument({ load: () => new Promise<string>(done => { resolve = done; }) }, 'api', 'API');
   const result = api.load();

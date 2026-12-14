@@ -58,6 +58,20 @@ services:
     expose: ["8080"]
     networks: [backend]
 
+  circle-coordinator:
+    profiles: ["fibercircle"]
+    build:
+      context: ./portal/fibercircle
+      dockerfile: infra/coordinator/Dockerfile
+    environment:
+      CKB_NETWORK: testnet
+      CKB_CIRCLE_CODE_HASH: ${CIRCLE_CODE_HASH:-}
+      COORDINATOR_WEB_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:8088}
+      FIBER_INVOICE_RPC_URL: ${CIRCLE_INVOICE_PARSER_URL:-}
+    restart: unless-stopped
+    volumes: [circle_data:/data]
+    networks: [backend]
+
   portal:
     build:
       context: ./portal
@@ -78,6 +92,7 @@ services:
 
 volumes:
   fiberpay_postgres:
+  circle_data:
 
 networks:
   backend:

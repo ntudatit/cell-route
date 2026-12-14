@@ -47,24 +47,22 @@ export function ProjectLoading() {
     };
   }, [location.pathname, location.search]);
 
-  const isCommerceRoute = ["/checkout", "/merchant", "/fiber-merchant"].includes(location.pathname);
-  const connectionVisible = activity.connection > 0 && !isCommerceRoute;
-  const visible = pageVisible || connectionVisible;
-  const label = connectionVisible ? "Establishing Fiber connection" : "Synchronizing browser runtime";
+  const visible = pageVisible;
+  const pending = activity.api + activity.connection;
 
   return <>
     <div className={`project-loading${visible ? " visible" : ""}`} role="status" aria-live="polite" aria-hidden={!visible}>
       <div className="project-loading-grid" />
       <div className="project-loading-content">
         <span className="project-loading-mark"><Waypoints size={29} /><i /></span>
-        <strong>FIBER<span>OPS</span></strong>
-        <small>INITIALIZING CONTROL PLANE</small>
+        <strong>CELL<span>ROUTE</span></strong>
+        <small>CKB PORTAL</small>
         <div className="project-loading-track"><i /></div>
-        <p><span /> {label}</p>
+        <p><span /> Loading workspace…</p>
       </div>
     </div>
-    <div className={`api-loading-indicator${activity.api > 0 ? " visible" : ""}`} role="status" aria-live="polite" aria-hidden={activity.api === 0}>
-      <i /><span>API</span><b>{activity.api > 1 ? `${activity.api} requests` : "Loading"}</b>
+    <div className={`api-loading-indicator${pending > 0 ? " visible" : ""}`} role="status" aria-live="polite" aria-hidden={pending === 0}>
+      <i /><span>{activity.connection ? "Fiber" : "API"}</span><b>{activity.connection ? "Connecting…" : "Loading"}</b>
     </div>
   </>;
 }

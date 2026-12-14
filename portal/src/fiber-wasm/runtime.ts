@@ -1,4 +1,4 @@
-import { Fiber, randomSecretKey } from "@nervosnetwork/fiber-js";
+const loadFiberSdk = () => import("@nervosnetwork/fiber-js");
 import { beginLoadingActivity } from "../utils/loadingActivity";
 import type { FiberRpcScript, FiberRpcTransaction } from "./funding";
 export type { FiberRpcScript } from "./funding";
@@ -37,6 +37,7 @@ async function loadIdentity(): Promise<{ fiberKey: Uint8Array; ckbKey: Uint8Arra
   });
   if (current) return { fiberKey: new Uint8Array(current.fiberKey), ckbKey: new Uint8Array(current.ckbKey) };
 
+  const { randomSecretKey } = await loadFiberSdk();
   const fiberKey = randomSecretKey();
   const ckbKey = randomSecretKey();
   const record: IdentityRecord = {
@@ -158,6 +159,7 @@ export class FiberWasmRuntime {
     const response = await fetch(CONFIG_PATH, { cache: "no-store" });
     if (!response.ok) throw new Error(`Unable to load Fiber WASM config: ${CONFIG_PATH}`);
     const config = await response.text();
+    const { Fiber } = await loadFiberSdk();
     const identity = await loadIdentity();
     const fiber = new Fiber();
     await fiber.start(config, identity.fiberKey, identity.ckbKey, undefined, "info", DATABASE_PREFIX);
@@ -265,6 +267,7 @@ export class FiberWasmRuntime {
   async newInvoice(params: { amountRaw: string; description?: string; expirySeconds?: number; udtTypeScript?: FiberRpcScript }): Promise<any> {
     const amount = params.amountRaw.startsWith("0x") ? params.amountRaw : `0x${BigInt(params.amountRaw || "0").toString(16)}`;
     const expiry = params.expirySeconds ? `0x${BigInt(params.expirySeconds).toString(16)}` : undefined;
+    const { randomSecretKey } = await loadFiberSdk();
     return await (await this.node()).newInvoice({
       amount,
       currency: NETWORK === "mainnet" ? "Fibb" : "Fibt",

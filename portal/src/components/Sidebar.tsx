@@ -1,4 +1,4 @@
-import { useFeatureCcc, useFeatureSigner } from '../dev-console/hooks';
+import { useFeatureSigner } from '../dev-console/hooks';
 import {
   Activity,
   Boxes,
@@ -14,25 +14,24 @@ import {
   WalletCards,
   Store,
   Gauge,
-  Route,
-  HeartPulse,
-  GitCompareArrows,
-  Siren,
   Cpu,
-  Bot,
   Network,
   CreditCard,
   Code2,
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
-import { ccc } from "@ckb-ccc/connector-react";
 import { Logo } from "./Logo";
+import { fiberAvailable } from "../utils/fiberAvailable";
 import { isFiberRoute } from "../utils/routes";
 
-const commerce = [
+const overview = [
   { to: "/platform", label: "Platform Overview", icon: LayoutDashboard },
-  { to: "/checkout", label: "FiberPay Checkout", icon: CreditCard, external: true },
+  { to: "/explorer", label: "CKB Explorer", icon: Search },
+];
+
+const commerce = [
+  { to: "/checkout", label: "Fiber Checkout", icon: CreditCard, external: true },
   { to: "/merchant", label: "Merchant Console", icon: Store, external: true },
 ];
 
@@ -55,17 +54,13 @@ const fiberOps = [
   { to: "/fiber-ops", label: "Operations Overview", icon: Gauge, external: true },
   { to: "/fiber-node", label: "Browser Fiber Node", icon: Cpu, external: true },
   { to: "/fiber-transfers", label: "Payments & Routing", icon: Network, external: true },
-  { to: "/fiber-lab", label: "Two Node Lab", icon: Route, external: true },
-  { to: "/fiber-ai", label: "AI Operations Copilot", icon: Bot, external: true },
 ];
 
 const tools = [
   { to: '/ickb', label: 'iCKB Inspector', icon: Coins },
   { to: '/rgbpp', label: 'RGB++ Inspector', icon: FileCode2 },
   { to: '/ssri', label: 'SSRI Inspector', icon: FileCode2 },
-  { to: "/simple-lock", label: "Simple Lock Lab", icon: FileCode2 },
-  { to: "/docs", label: "FiberPay API", icon: Code2 },
-  { to: "/explorer", label: "CKB Explorer", icon: Search },
+  { to: "/docs", label: "CKB Documentation", icon: Code2 },
   { to: "/faucet", label: "Testnet Faucet", icon: Droplets },
 ];
 
@@ -80,7 +75,7 @@ function NavGroup({
   items: readonly NavItem[];
   locked?: boolean;
 }) {
-  const { open } = useFeatureCcc();
+  const navigate = useNavigate();
   return (
     <>
       <div className="sidebar-section-label">{label}</div>
@@ -93,7 +88,7 @@ function NavGroup({
                 key={to}
                 type="button"
                 title="Connect wallet to unlock this feature"
-                onClick={open}
+                onClick={() => navigate(to)}
               >
                 <Icon size={17} />
                 <span>{itemLabel}</span>
@@ -102,7 +97,7 @@ function NavGroup({
             );
           }
 
-          if (external) {
+          if (external || isFiberRoute()) {
             return <a className={window.location.pathname === to ? "navLink active" : "navLink"} href={to} key={to}><Icon size={17}/><span>{itemLabel}</span></a>;
           }
 
@@ -134,10 +129,10 @@ export function Sidebar({ network, tip, connected = false }: { network: string; 
       </button>
 
       <div className="sidebar-scroll">
-        <NavGroup label="FiberPay" items={commerce} />
-        <NavGroup label="FiberOps" items={fiberOps} />
-        <NavGroup label="CKB Settlement" items={settlement} locked={!signer} />
-        <NavGroup label="Developers" items={tools.filter(item => network !== "mainnet" || !["/faucet"].includes(item.to))} />
+        <NavGroup label="CKB Portal" items={overview} />
+        <NavGroup label="Wallet & assets" items={settlement} locked={!signer && !fiberRoute} />
+        <NavGroup label="Tools" items={tools.filter(item => network === "testnet" || item.to !== "/faucet")} />
+        {fiberAvailable(network) && <NavGroup label="Fiber payments" items={[...commerce, ...fiberOps]} />}
       </div>
 
       <div className="network-box">

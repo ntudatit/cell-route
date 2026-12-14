@@ -1,0 +1,28 @@
+services:
+  coordinator:
+    image: ${COORDINATOR_IMAGE:?set COORDINATOR_IMAGE}
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      CKB_NETWORK: testnet
+      COORDINATOR_PORT: 8081
+      CKB_CIRCLE_CODE_HASH: ${CKB_CIRCLE_CODE_HASH:-}
+      CKB_RPC_URL: ${CKB_RPC_URL:-https://testnet.ckbapp.dev/}
+      COORDINATOR_HOST: 127.0.0.1
+      COORDINATOR_WEB_ORIGIN: ${COORDINATOR_WEB_ORIGIN:?set COORDINATOR_WEB_ORIGIN}
+      FIBER_INVOICE_RPC_URL: http://127.0.0.1:8230/
+    volumes:
+      - coordinator-data:/data
+
+  invoice-parser:
+    image: node:24.19.0-slim
+    restart: unless-stopped
+    network_mode: host
+    user: "10001:10001"
+    read_only: true
+    command: ["node", "/app/parse-invoice.mjs"]
+    volumes:
+      - ./parse-invoice.mjs:/app/parse-invoice.mjs:ro
+
+volumes:
+  coordinator-data:

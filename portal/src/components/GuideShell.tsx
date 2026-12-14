@@ -1,22 +1,9 @@
 import type { ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
-import { Sidebar } from "./Sidebar";
+import { AppLayout } from "./layout/AppLayout";
 
-export function GuideShell({
- children,
- network = "testnet",
- tip = "-",
-}: {
- children: ReactNode;
- network?: string;
- tip?: string;
-}) {
- return (
-  <div className="app-shell guide-app-shell">
-   <Sidebar network={network} tip={tip} />
-   <main className="content guide-content">{children}</main>
-  </div>
- );
+export function GuideShell({ children }: { children: ReactNode; network?: string; tip?: string }) {
+ return <AppLayout><div className="guide-content">{children}</div></AppLayout>;
 }
 
 export function GuideHeader({

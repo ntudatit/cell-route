@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 test('feature console captures live actions, pauses, filters, exports and isolates navigation', async ({ page }) => {
  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
  await page.goto('/simple-lock'); await expect(page.locator('.project-loading')).toHaveAttribute('aria-hidden', 'true');
+ await page.getByLabel('Deployment manifest JSON').setInputFiles('public/simple-lock.devnet.json');
  await page.getByLabel('Preimage (UTF-8, kept in memory)').fill('do-not-export-this-preimage');
  await page.getByRole('button', { name: 'Derive from preimage' }).click();
  await page.getByRole('button', { name: /Dev Console · Simple Lock Lab/ }).click();

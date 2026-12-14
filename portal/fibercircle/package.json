@@ -1,0 +1,38 @@
+{
+  "name": "fibercircle",
+  "version": "0.0.0",
+  "private": true,
+  "packageManager": "npm@11.17.0",
+  "engines": {
+    "node": "24.x"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "bootstrap": "npm ci && npm test",
+    "test": "npm run ci:test",
+    "ci:lint": "npm run format:check && eslint apps packages && npm run build --workspace @fibercircle/rules && npm run typecheck --workspaces",
+    "ci:test": "npm run build --workspace @fibercircle/rules && vitest run",
+    "ci:build": "npm run ci:build:coordinator && npm run build --workspace @fibercircle/web",
+    "ci:build:coordinator": "npm run build --workspace @fibercircle/rules && npm run build --workspace @fibercircle/coordinator",
+    "deploy:contracts:testnet": "node contracts/deployment/prepare-testnet.mjs",
+    "start:coordinator": "npm run ci:build:coordinator && node --env-file-if-exists=.env.coordinator apps/coordinator/dist/index.js",
+    "dev:web": "npm run build --workspace @fibercircle/rules && npm run dev --workspace @fibercircle/web",
+    "format": "prettier --write \"*.{json,mjs}\" apps packages",
+    "format:check": "prettier --check \"*.{json,mjs}\" apps packages"
+  },
+  "overrides": {
+    "ws": "8.23.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.4",
+    "eslint": "10.16.0",
+    "prettier": "3.10.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}

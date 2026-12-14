@@ -1,10 +1,12 @@
 import { currentScope } from '../../dev-console/features';
 import { beginOperation } from '../../dev-console/store';
 import { useFeatureSigner } from '../../dev-console/hooks';
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { ccc } from "@ckb-ccc/connector-react";
 import { Copy } from "lucide-react";
 import { AppLayout, PageHero } from "../../components/layout/AppLayout";
+import { parseFeeRate, clientNetwork } from "../../utils/network";
+import { sendReviewedTransaction, type ReviewedTransaction } from "../../utils/reviewedTransaction";
 import { recordSubmittedTransaction } from "../../utils/submission";
 
 function utf8ToHex(value: string): `0x${string}` {
@@ -24,51 +26,63 @@ export function StoreDataPage() {
  const featureConsoleScope = currentScope();
 
  const signer = useFeatureSigner();
- const [message, setMessage] = useState("Hello CKB! This is stored on cell via CCC.");
+ const [message, setMessage] = useState("");
  const [feeRate, setFeeRate] = useState("1000");
  const [encoded, setEncoded] = useState("");
  const [txHash, setTxHash] = useState("");
  const [decoded, setDecoded] = useState("");
  const [status, setStatus] = useState("");
 
+ const [review, setReview] = useState<ReviewedTransaction & { fee: string }>();
+ const [busy, setBusy] = useState(false);
+ useEffect(() => {
+  setReview(undefined);
+  setStatus("");
+ }, [message, feeRate, signer]);
+
  async function store(event: FormEvent) {
  const featureOperation = beginOperation(featureConsoleScope, 'action', 'store');
  try {
 
   event.preventDefault();
+  if (busy || !message.trim()) return;
   if (!signer) {
    setStatus("Connect a wallet first.");
    return;
   }
 
   try {
-   setStatus("Creating Cell with data...");
-   const owner = await signer.getRecommendedAddressObj();
-   const data = utf8ToHex(message);
-   const tx = ccc.Transaction.from({
-    outputs: [{
-     lock: owner.script,
-    }],
-    outputsData: [data],
-   });
-
-   await tx.completeInputsByCapacity(signer);
-   await tx.completeFeeBy(signer, Number(feeRate));
-
-   const hash = await signer.sendTransaction(tx);
-   setEncoded(data);
+   setBusy(true);
+   if (!review) {
+    const rate = parseFeeRate(feeRate);
+    setStatus("Preparing transaction…");
+    const owner = await signer.getRecommendedAddressObj();
+    const tx = ccc.Transaction.from({
+     outputs: [{ lock: owner.script }],
+     outputsData: [utf8ToHex(message)],
+    });
+    await tx.completeInputsByCapacity(signer);
+    await tx.completeFeeBy(signer, rate);
+    const fee = ccc.fixedPointToString(await tx.getFee(signer.client));
+    setReview({ tx, sender: owner.toString(), signer, fee });
+    setStatus("Review the public data and capacity before signing.");
+    return;
+   }
+   setReview(undefined);
+   setStatus("Waiting for wallet approval…");
+   const hash = await sendReviewedTransaction(review, signer);
+   setEncoded(utf8ToHex(message));
+   setDecoded("");
    setTxHash(hash);
-   setStatus("Transaction submitted. The output Cell contains your UTF-8 bytes.");
-
    setStatus(await recordSubmittedTransaction(signer.client, {
     txHash: hash,
-    walletAddress: await signer.getRecommendedAddress(),
-    amountCkb: ccc.fixedPointToString(tx.outputs[0].capacity),
+    walletAddress: review.sender,
+    amountCkb: ccc.fixedPointToString(review.tx.outputs[0].capacity),
     direction: "SEND",
    }));
   } catch (error) { featureOperation.fail(error);
    setStatus(error instanceof Error ? error.message : String(error));
-  }
+  } finally { setBusy(false); }
 
  } catch (featureError) { featureOperation.fail(featureError); throw featureError; } finally { featureOperation.complete(); }
 }
@@ -80,6 +94,8 @@ export function StoreDataPage() {
   if (!signer || !txHash) return;
 
   try {
+   setBusy(true);
+   setDecoded("");
    setStatus("Reading output #0...");
    const cell = await signer.client.getCellLive(
     { txHash, index: "0x0" },
@@ -87,7 +103,7 @@ export function StoreDataPage() {
    );
 
    if (!cell) {
-    setStatus("Output is not live yet. Wait for confirmation and try again.");
+    setStatus("Output is unavailable. Check transaction status and whether the Cell has been spent.");
     return;
    }
 
@@ -95,7 +111,7 @@ export function StoreDataPage() {
    setStatus("Live Cell data decoded successfully.");
   } catch (error) { featureOperation.fail(error);
    setStatus(error instanceof Error ? error.message : String(error));
-  }
+  } finally { setBusy(false); }
 
  } catch (featureError) { featureOperation.fail(featureError); throw featureError; } finally { featureOperation.complete(); }
 }
@@ -113,22 +129,31 @@ export function StoreDataPage() {
      <form className="product-form" onSubmit={store}>
       <label>
        Data (UTF-8)
-       <textarea rows={6} value={message} onChange={e => setMessage(e.target.value)}/>
+       <textarea disabled={busy} rows={6} value={message} onChange={e => setMessage(e.target.value)}/>
       </label>
 
       <label>
        Fee Rate (Shannons/KB)
-       <input value={feeRate} onChange={e => setFeeRate(e.target.value)} type="number"/>
+       <input disabled={busy} value={feeRate} onChange={e => setFeeRate(e.target.value)} type="number"/>
       </label>
 
-      <button className="primary action-wide">Store Data</button>
+      <p>Text is public and may remain in chain history permanently. Never enter secrets.</p>
+      {review && <div className="mono-break">
+       <strong>CKB {clientNetwork(review.signer.client)} · {new TextEncoder().encode(message).length} bytes</strong>
+       <p>Owner · {review.sender}</p>
+       <p>Cell capacity · {ccc.fixedPointToString(review.tx.outputs[0].capacity)} CKB</p>
+       <p>Transaction fee · {review.fee} CKB</p>
+      </div>}
+      <button className="primary action-wide" disabled={busy || !message.trim()}>
+       {review ? "Sign and publish" : "Review transaction"}
+      </button>
      </form>
 
      {status && <p className="status-line">{status}</p>}
     </section>
 
     <section className="panel result-panel">
-     <span className="page-eyebrow">Result</span>
+     <span className="page-eyebrow">Last submitted transaction</span>
 
      <div className="result-field">
       <span>Transaction Hash</span>
@@ -152,7 +177,7 @@ export function StoreDataPage() {
       <code>{encoded || "—"}</code>
      </div>
 
-     <button className="btn secondary action-wide" disabled={!txHash} onClick={() => void readOutput()}>
+     <button className="btn secondary action-wide" disabled={!txHash || busy} onClick={() => void readOutput()}>
       Read Live Cell
      </button>
 

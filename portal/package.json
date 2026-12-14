@@ -15,6 +15,7 @@
     "rgbpp:evidence": "node scripts/rgbpp-evidence.mjs",
     "rgbpp:verify-source": "node scripts/rgbpp-verify-source.mjs",
     "dev:mainnet": "vite --mode mainnet",
+    "build:labs": "tsc -b && vite build --mode labs --outDir dist-labs",
     "build:mainnet": "tsc -b && vite build --mode mainnet",
     "check:mainnet": "node scripts/check-mainnet.mjs",
     "test:e2e:mainnet": "npm run build:mainnet && playwright test --config=playwright.mainnet.config.ts",

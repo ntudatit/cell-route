@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+.vercel/
+.env
+.env.*
+!.env.example
+*.pem
+id_rsa
+id_ed25519
+ckb/key
+sk
+contracts/target/
+/data/
+.playwright-mcp/

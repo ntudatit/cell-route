@@ -67,8 +67,8 @@ test("connect wallet opens the CCC selector", async ({ page }) => {
  await expect(page.getByRole("button", { name: /JoyID Passkey/ })).toBeVisible();
 });
 
-test("JoyID popup retains the live FiberOps opener", async ({ page }) => {
- await page.context().route("https://testnet.joyid.dev/**", route => route.abort());
+test("JoyID popup retains the CellRoute opener", async ({ page }) => {
+ await page.context().route("https://testnet.joyid.dev/**", route => route.fulfill({ contentType: "text/html", body: "<title>JoyID test popup</title>" }));
  await page.goto("/");
  await page.getByRole("button", { name: "Connect wallet", exact: true }).first().click();
  await page.getByRole("button", { name: /JoyID Passkey/ }).click();
@@ -78,6 +78,7 @@ test("JoyID popup retains the live FiberOps opener", async ({ page }) => {
  await page.getByText("CKB", { exact: true }).last().click();
  const popup = await popupPromise;
 
- await expect.poll(() => popup.evaluate(() => window.opener !== null)).toBe(true);
+ await popup.waitForLoadState("domcontentloaded", { timeout: 10000 });
+ await expect.poll(() => popup.evaluate(() => window.opener !== null).catch(() => false)).toBe(true);
  await popup.close();
 });

@@ -18,15 +18,16 @@ export function FiberMerchantPage() {
  const nodeOnline = Boolean(runtime.node);
  const outboundLiquidity = runtime.channelHealth ? BigInt(runtime.channelHealth.totalLocalBalanceRaw || "0") : null;
  const [amount, setAmount] = useState("100000000");
- const [description, setDescription] = useState("Coffee order #1001");
- const [customerReference, setCustomerReference] = useState("customer-1001");
+ const [description, setDescription] = useState("");
+ const [customerReference, setCustomerReference] = useState("");
+ const orderVersion = useRef(0);
  const [orders, setOrders] = useState<MerchantOrder[]>([]);
  const [invoice, setInvoice] = useState("");
+ const [issuer, setIssuer] = useState<Pick<MerchantOrder, "id" | "merchantWallet"> | null>(null);
  const [invoiceHash, setInvoiceHash] = useState("");
  const [outboundPaymentHash, setOutboundPaymentHash] = useState("");
  const [payInvoice, setPayInvoice] = useState("");
  const [parsedInvoice, setParsedInvoice] = useState<Record<string, unknown> | null>(null);
- const [allowSelfPayment, setAllowSelfPayment] = useState(false);
  const [status, setStatus] = useState("");
  const [busy, setBusy] = useState(false);
 
@@ -34,13 +35,21 @@ export function FiberMerchantPage() {
  const featureOperation = beginOperation(featureConsoleScope, 'action', 'refreshOrders');
  try {
 
+  const id = ++orderVersion.current;
   if (!auth.authenticated) { setOrders([]); return; }
-  try { setOrders(await merchantOrderApi.list()); } catch (e) { featureOperation.fail(e);  setStatus(fiberErrorMessage(e)); }
+  try {
+   const list = await merchantOrderApi.list();
+   if (id === orderVersion.current) setOrders(list);
+  } catch (e) { if (id !== orderVersion.current) return; featureOperation.fail(e);  setStatus(fiberErrorMessage(e)); }
 
  } catch (featureError) { featureOperation.fail(featureError); throw featureError; } finally { featureOperation.complete(); }
 }
 
- useEffect(() => { void refreshOrders(); }, [auth.authenticated]);
+ useEffect(() => {
+  setOrders([]);
+  void refreshOrders();
+  return () => { orderVersion.current++; };
+ }, [auth.authenticated, auth.walletAddress]);
 
  const orderRequest = useRef<{ fingerprint: string; key: string } | null>(null);
 
@@ -59,6 +68,7 @@ export function FiberMerchantPage() {
     }
     const order = await merchantOrderApi.create(body, orderRequest.current.key);
     orderRequest.current = null;
+    setIssuer({ id: order.id, merchantWallet: order.merchantWallet });
     setInvoice(order.invoiceAddress ?? "");
     setInvoiceHash(order.paymentHash ?? "");
     await refreshOrders();
@@ -66,6 +76,7 @@ export function FiberMerchantPage() {
     return;
    }
    const result = await fiberApi.createInvoice({ amountRaw: amount, description, expirySeconds: 900 });
+   setIssuer(null);
    setInvoice(result.invoiceAddress ?? ""); setInvoiceHash(result.paymentHash ?? "");
    setStatus("Browser invoice created. Backend order verification requires a merchant invoice.");
   } catch (e) { featureOperation.fail(e);  setStatus(fiberErrorMessage(e)); }
@@ -83,7 +94,7 @@ export function FiberMerchantPage() {
   setBusy(true);
   try {
    await fiberApi.parseInvoice(payInvoice.trim());
-   const result = await fiberApi.payInvoice({ invoice: payInvoice.trim(), allowSelfPayment });
+   const result = await fiberApi.payInvoice({ invoice: payInvoice.trim(), allowSelfPayment: false });
    setOutboundPaymentHash(String(result.payment_hash ?? result.paymentHash ?? ""));
    const relatedOrder = orders.find(order => order.invoiceAddress === payInvoice.trim());
    if (relatedOrder && auth.authenticated) await merchantOrderApi.recordAttempt(relatedOrder.id, { paymentHash: String(result.payment_hash ?? result.paymentHash ?? ""), status: String(result.status ?? "CREATED"), feeRaw: result.fee ? String(result.fee) : undefined, raw: result });
@@ -91,7 +102,7 @@ export function FiberMerchantPage() {
   } catch (e) { featureOperation.fail(e);
    const message = fiberErrorMessage(e);
    setStatus(/allow_self_payment|pay to self/i.test(message)
-    ? "This invoice belongs to the current browser Fiber node. Enable local QA self-payment or pay it from another Fiber node."
+    ? "This invoice belongs to the current browser Fiber node. Pay it from another Fiber node."
     : /insufficient balance|outbound liquidity/i.test(message)
     ? "Insufficient outbound liquidity. Fund a Ready Fiber channel with more than the invoice amount plus routing fees, then refresh and retry."
     : message);
@@ -120,9 +131,9 @@ export function FiberMerchantPage() {
 
   if (!invoiceHash) return;
   try {
-   const order = orders.find(item => item.paymentHash === invoiceHash);
-   if (order && auth.authenticated) {
-    const checked = await merchantOrderApi.reconcile(order.id);
+   if (issuer) {
+    if (!auth.authenticated || auth.walletAddress !== issuer.merchantWallet) return setStatus("Authenticate the issuing merchant wallet to check this order.");
+    const checked = await merchantOrderApi.reconcile(issuer.id);
     await refreshOrders();
     setStatus(`Merchant order: ${checked.status}`);
    } else {
@@ -139,8 +150,8 @@ export function FiberMerchantPage() {
  const featureOperation = beginOperation(featureConsoleScope, 'action', 'cancelCreatedInvoice');
  try {
 
-  if (!invoiceHash || !confirm("Cancel this Fiber invoice?")) return;
-  try { const result = await fiberApi.cancelInvoice(invoiceHash); setStatus(`Invoice status: ${String(result.status ?? "CANCELLED")}`); }
+  if (issuer || !invoiceHash || !confirm("Cancel this Fiber invoice?")) return;
+  try { const result = await fiberApi.cancelInvoice(invoiceHash); setStatus(`Invoice status: ${String(result.status ?? "UNKNOWN")}`); }
   catch (e) { featureOperation.fail(e);  setStatus(fiberErrorMessage(e)); }
 
  } catch (featureError) { featureOperation.fail(featureError); throw featureError; } finally { featureOperation.complete(); }
@@ -192,16 +203,15 @@ export function FiberMerchantPage() {
     <label>Customer reference</label>
     <input value={customerReference} onChange={e => setCustomerReference(e.target.value)} placeholder="customer-1001" />
     <button className="btn primary" disabled={busy || (!auth.authenticated && (runtime.loading || !nodeOnline))} onClick={() => void createInvoice()}>{auth.authenticated ? "Create merchant invoice" : "Create browser invoice"}</button>
-    {invoice && <div className="fiber-result"><span>Invoice</span><textarea readOnly value={invoice}/><div className="fiber-result-actions"><button className="btn secondary" onClick={() => void navigator.clipboard.writeText(invoice)}><Copy size={14}/> Copy</button><button className="btn secondary" onClick={() => void checkCreatedInvoice()}><Search size={14}/> Status</button><button className="btn secondary" onClick={() => void cancelCreatedInvoice()}><XCircle size={14}/> Cancel</button></div></div>}
+    {invoice && <div className="fiber-result"><span>Invoice</span><textarea readOnly value={invoice}/><div className="fiber-result-actions"><button className="btn secondary" onClick={() => void navigator.clipboard.writeText(invoice)}><Copy size={14}/> Copy</button><button className="btn secondary" onClick={() => void checkCreatedInvoice()}><Search size={14}/> Status</button>{!issuer && <button className="btn secondary" onClick={() => void cancelCreatedInvoice()}><XCircle size={14}/> Cancel</button>}</div></div>}
    </section>
 
    <section className="panel fiber-card">
-    <div className="panel-heading"><div><span className="page-eyebrow">Customer / QA</span><h2><Zap size={20}/> Pay invoice</h2></div></div>
+    <div className="panel-heading"><div><span className="page-eyebrow">Customer</span><h2><Zap size={20}/> Pay invoice</h2></div></div>
     <label>Fiber invoice</label>
     <textarea value={payInvoice} onChange={e => setPayInvoice(e.target.value)} placeholder="Paste invoice from another Fiber node..."/>
     <button className="btn secondary" disabled={busy || !payInvoice.trim()} onClick={() => void inspectInvoice()}><Search size={14}/> Inspect invoice</button>
     {parsedInvoice && <pre className="rpc-output">{JSON.stringify(parsedInvoice, null, 2)}</pre>}
-    <label className="fiber-self-payment-option"><input type="checkbox" checked={allowSelfPayment} onChange={e => setAllowSelfPayment(e.target.checked)}/><span><b>Allow self-payment (testing)</b></span></label>
     <button className="btn primary" disabled={busy || runtime.loading || !nodeOnline || outboundLiquidity === 0n} onClick={() => void sendPayment()}>Send Fiber payment</button>
     {outboundPaymentHash && <div className="fiber-result"><span>Payment hash</span><code>{outboundPaymentHash}</code><button className="btn secondary" onClick={() => void checkPayment()}>Check payment status</button></div>}
    </section>

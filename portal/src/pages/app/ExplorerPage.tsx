@@ -2,7 +2,6 @@ import { currentScope } from '../../dev-console/features';
 import { beginOperation } from '../../dev-console/store';
 import { useFeatureCcc } from '../../dev-console/hooks';
 import { useState } from 'react';
-import { ccc } from '@ckb-ccc/connector-react';
 import { AppLayout, PageHero } from '../../components/layout/AppLayout';
 import { clientNetwork, explorerUrl } from '../../utils/network';
 export function ExplorerPage() {
@@ -13,7 +12,7 @@ export function ExplorerPage() {
  const [status, setStatus] = useState('');
  const [busy, setBusy] = useState(false);
  const network = clientNetwork(client);
- const url = explorerUrl(network);
+ const url = explorerUrl(network, /^0x[0-9a-f]{64}$/i.test(hash.trim()) ? hash.trim() : undefined);
  async function lookup() {
  const featureOperation = beginOperation(featureConsoleScope, 'action', 'lookup');
  try {
@@ -28,5 +27,5 @@ export function ExplorerPage() {
 
  } catch (featureError) { featureOperation.fail(featureError); throw featureError; } finally { featureOperation.complete(); }
 }
- return <AppLayout><PageHero eyebrow={network} title="CKB transaction lookup" description="Read transaction status directly from the selected CKB network."/><section className="feature-card explorer-card"><label className="standalone-label">Transaction hash<input value={hash} disabled={busy} onChange={e => { setHash(e.target.value); setStatus(''); }} placeholder="0x..."/></label><button className="primary search-action" disabled={busy || !hash.trim()} onClick={() => void lookup()}>Lookup transaction</button><p role="status" className="mono-break">{status}</p>{url && <a className="text-link" href={url} target="_blank" rel="noreferrer">Open {network} CKB Explorer</a>}</section></AppLayout>;
+ return <AppLayout><PageHero eyebrow={network} title="CKB transaction lookup" description="Read transaction status directly from the selected CKB network."/><form className="feature-card explorer-card" onSubmit={event => { event.preventDefault(); if (!busy) void lookup(); }}><label className="standalone-label">Transaction hash<input value={hash} disabled={busy} onChange={e => { setHash(e.target.value); setStatus(''); }} placeholder="0x..."/></label><button className="primary search-action" disabled={busy || !hash.trim()} type="submit">Lookup transaction</button><p role="status" className="mono-break">{status}</p>{url && <a className="text-link" href={url} target="_blank" rel="noreferrer">Open {network} CKB Explorer</a>}</form></AppLayout>;
 }

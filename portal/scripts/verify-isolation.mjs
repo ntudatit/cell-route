@@ -1,5 +1,5 @@
 const baseUrl = (process.env.FIBERPAY_URL || "http://localhost:4173").replace(/\/$/, "");
-const routes = ["/checkout", "/merchant", "/fiber-node", "/fiber-ops", "/fiber-ai", "/fiber-transfers", "/fiber-lab"];
+const routes = ["/checkout", "/merchant", "/fiber-node", "/fiber-ops", "/fiber-merchant", "/fiber-transfers"];
 const expected = {
   "cross-origin-opener-policy": "same-origin",
   "cross-origin-embedder-policy": "require-corp",

@@ -8,3 +8,5 @@ portal/playwright-report/
 portal/test-results/
 portal/*.tsbuildinfo
 rust-service/target/
+/.vercel/
+/.env.local

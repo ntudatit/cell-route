@@ -1,0 +1,66 @@
+{
+  "network": "pudge-testnet",
+  "chainId": "0x7b7532f15a12f99676b4326bc757b583821f3ba06efd6c2346c8857e915d2b5c",
+  "txs": [
+    {
+      "action": "create",
+      "hash": "0x33bb53309c910dbc7b6e1d3086144a13201740b3cdade3c566c1ec676956b01d"
+    },
+    {
+      "action": "join",
+      "hash": "0xb307fd3d334913e5a253d92384b54cdf807f54a04cb490494cd8fffc142f5e33"
+    },
+    {
+      "action": "join",
+      "hash": "0xd2d640f4ee39d94dcf77245425e32a992ae3c78a9c48ca94d1365bc6f11e8f57"
+    },
+    {
+      "action": "join",
+      "hash": "0xb50c1543ccd296c79de988f7d2b69f2e2e62b1e95d10057a47b206aa501e6fa0"
+    },
+    {
+      "action": "join",
+      "hash": "0xcf9c796238a29edc4549335456df36b73134ef44375042be5c2556e372cdfc87"
+    },
+    {
+      "action": "join",
+      "hash": "0x6ad6c0bfcf1b3cc0c8911efb8e92b24c59fec24f2c7a29ff355612df7152e4e2"
+    },
+    {
+      "action": "start",
+      "hash": "0xfc22321fe453a8155dde1ba83b275f55fc3f758bff3b5f15bc86bcd7670578ca"
+    },
+    {
+      "action": "commit",
+      "hash": "0xc406cb27d328751b518044b3a08376d8d2232cb6dcf9a7a5ebe485756b1cddd9"
+    },
+    {
+      "action": "open",
+      "hash": "0xa5972fdeffa5dc504b622541124b09a319e7824e22c7f03757f9b67330b89d51"
+    },
+    {
+      "action": "close",
+      "hash": "0x5d5b03a86d1d0de7ededa753f6d27e12990540330378b5dfaf1294d72d85458a"
+    }
+  ],
+  "payments": [
+    {
+      "memberIndex": 1,
+      "hash": "0x30bf751c6c9a99bfeea370928b57da1a4470dfefc18058bf6366f80f7e25f772"
+    },
+    {
+      "memberIndex": 2,
+      "hash": "0xe4f7e93c3e83f5681e98930273082a12f45cb9f8f9878f13445a56243f3a7eac"
+    },
+    {
+      "memberIndex": 3,
+      "hash": "0x9402e94aa0dba78c52c5296a16ce93663fbc4866c67a591773d9b77da8d15543"
+    },
+    {
+      "memberIndex": 4,
+      "hash": "0xea33d0a415d48d95479f316811fa2806fc91d6b9478a53ece6fcee342983b493"
+    }
+  ],
+  "winnerBalanceBefore": "20500000000",
+  "winnerBalanceAfter": "20900000000"
+}

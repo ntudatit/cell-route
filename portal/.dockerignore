@@ -5,3 +5,8 @@ test-results
 .env*
 *.log
 *.tsbuildinfo
+**/node_modules
+**/dist
+**/.env*
+dist-labs
+fibercircle

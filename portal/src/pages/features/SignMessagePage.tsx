@@ -1,7 +1,7 @@
 import { currentScope } from '../../dev-console/features';
 import { beginOperation } from '../../dev-console/store';
 import { useFeatureSigner } from '../../dev-console/hooks';
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { ccc } from "@ckb-ccc/connector-react";
 import { CheckCircle2, Copy } from "lucide-react";
 import { AppLayout, PageHero } from "../../components/layout/AppLayout";
@@ -15,12 +15,22 @@ export function SignMessagePage() {
  const featureConsoleScope = currentScope();
 
  const signer = useFeatureSigner();
- const [message, setMessage] = useState("Hello CKB from CCC!");
+ const [message, setMessage] = useState("");
  const [signature, setSignature] = useState("");
  const [identity, setIdentity] = useState("");
  const [signType, setSignType] = useState("");
  const [valid, setValid] = useState<boolean | null>(null);
  const [status, setStatus] = useState("");
+
+ const [busy, setBusy] = useState(false);
+ function resetResult() {
+  setSignature("");
+  setIdentity("");
+  setSignType("");
+  setValid(null);
+  setStatus("");
+ }
+ useEffect(resetResult, [message, signer]);
 
  async function submit(event: FormEvent) {
  const featureOperation = beginOperation(featureConsoleScope, 'action', 'submit');
@@ -28,12 +38,15 @@ export function SignMessagePage() {
 
   event.preventDefault();
 
+  if (busy || !message.trim()) return;
   if (!signer) {
    setStatus("Connect a wallet first.");
    return;
   }
 
   try {
+   resetResult();
+   setBusy(true);
    setStatus("Waiting for wallet signature...");
    const result = await signer.signMessage(message);
    const verified = await ccc.Signer.verifyMessage(message, result);
@@ -47,11 +60,11 @@ export function SignMessagePage() {
     setSignType(String(result.signType ?? signer.signType ?? ""));
    }
    setValid(verified);
-   setStatus("Message signed and verified.");
+   setStatus(verified ? "Message signed and verified." : "Signature verification failed.");
   } catch (error) { featureOperation.fail(error);
    setStatus(error instanceof Error ? error.message : String(error));
    setValid(false);
-  }
+  } finally { setBusy(false); }
 
  } catch (featureError) { featureOperation.fail(featureError); throw featureError; } finally { featureOperation.complete(); }
 }
@@ -69,7 +82,7 @@ export function SignMessagePage() {
      <form className="product-form" onSubmit={submit}>
       <label>
        Message
-       <textarea rows={9} value={message} onChange={e => setMessage(e.target.value)}/>
+       <textarea disabled={busy} rows={9} value={message} onChange={e => setMessage(e.target.value)}/>
       </label>
 
       <div className="result-field inline-field">
@@ -77,7 +90,7 @@ export function SignMessagePage() {
        <strong>{signType || "Provided by connected wallet"}</strong>
       </div>
 
-      <button className="primary action-wide">Sign Message</button>
+      <button disabled={busy || !message.trim()} className="primary action-wide">Sign Message</button>
      </form>
 
      {status && <p className="status-line">{status}</p>}

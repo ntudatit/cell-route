@@ -1,0 +1,16 @@
+.git
+.agents
+.claude
+.playwright-mcp
+data/
+contracts/target/
+deployments/
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+**/*.pem
+**/id_rsa
+**/id_ed25519
+**/ckb/key
+**/sk

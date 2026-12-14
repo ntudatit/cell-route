@@ -1,4 +1,4 @@
-name: FiberPay CI
+name: CellRoute CI
 
 on:
   pull_request:
@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24"
           cache: npm
           cache-dependency-path: portal/package-lock.json
       - run: npm ci
@@ -30,6 +30,22 @@ jobs:
           VITE_FIBER_NETWORK: testnet
           VITE_FIBER_CONFIG_PATH: /fiber-config/testnet.yml
           VITE_FIBER_EXPECTED_VERSION: 0.9.0
+
+  fibercircle:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: portal/fibercircle
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: portal/fibercircle/package-lock.json
+      - run: npm ci
+      - run: npm run ci:lint
+      - run: npm test
 
   rust-service:
     runs-on: ubuntu-latest

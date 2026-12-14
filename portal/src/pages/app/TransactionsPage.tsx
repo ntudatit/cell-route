@@ -1,7 +1,7 @@
 import { useFeatureCcc } from '../../dev-console/hooks';
 import { ccc } from "@ckb-ccc/connector-react";
 import { clientNetwork } from "../../utils/network";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, RefreshCw } from "lucide-react";
 import { backendApi, type TrackedTransaction } from "../../api/backend";
 import { AppLayout, PageHero } from "../../components/layout/AppLayout";
@@ -20,7 +20,9 @@ export function TransactionsPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const request = useRef(0);
   const load = useCallback(async (quiet = false) => {
+    const id = ++request.current;
     if (!wallet.address) {
       setRows([]);
       return;
@@ -35,17 +37,26 @@ export function TransactionsPage() {
     try {
       setError("");
       const backend = await backendApi.getNetwork();
+      if (id !== request.current) return;
       if (backend.network.toLowerCase() !== clientNetwork(client)) { setRows([]); throw new Error("Activity service uses another network."); }
       const dashboard = await backendApi.getDashboard(wallet.address);
-      setRows(dashboard.recentTransactions);
+      if (id === request.current) setRows(dashboard.recentTransactions);
     } catch (e) {
+      if (id !== request.current) return;
+      setRows([]);
       setError(e instanceof Error ? e.message : String(e));
     } finally {
-      if (!quiet) setLoading(false);
+      if (id === request.current) setLoading(false);
     }
   }, [wallet.address, client, auth.authenticated, auth.walletAddress]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    setRows([]);
+    setLoading(false);
+    setError("");
+    void load();
+    return () => { request.current++; };
+  }, [load]);
 
   useEffect(() => {
     if (!wallet.address || !rows.some(tx => isPending(tx.status))) return;
@@ -80,7 +91,7 @@ export function TransactionsPage() {
           <div className="empty-state">Connect a wallet to load your tracked transaction history.</div>
         )}
 
-        {!loading && wallet.address && rows.length === 0 && (
+        {!loading && !error && wallet.address && rows.length === 0 && (
           <div className="empty-state">No tracked transactions yet.</div>
         )}
 

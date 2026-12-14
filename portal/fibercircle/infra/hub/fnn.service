@@ -1,0 +1,24 @@
+# Fiber v0.10.1 Testnet. Install paths and ownership are described in infra/hub/README.md.
+[Unit]
+Description=FiberCircle hub (Fiber Network Node, testnet)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=fnn
+Group=fnn
+WorkingDirectory=/var/lib/fnn
+# Root-owned mode 600 file with FIBER_SECRET_KEY_PASSWORD and RUST_LOG.
+EnvironmentFile=/etc/fnn/fnn.env
+ExecStart=/usr/local/bin/fnn --config /var/lib/fnn/config.yml --dir /var/lib/fnn
+Restart=on-failure
+RestartSec=5
+# A payment channel node must shut down cleanly so channel state is saved.
+TimeoutStopSec=120
+KillSignal=SIGINT
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
